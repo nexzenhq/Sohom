@@ -34,7 +34,8 @@ const ADMIN_USERNAME = process.env.EXPO_PUBLIC_ADMIN_USERNAME?.trim().toLowerCas
 const ADMIN_PASSWORD = process.env.EXPO_PUBLIC_ADMIN_PASSWORD || null;
 
 /**
- * Provides session-scoped auth, account registration, profile avatar, role, and preferences.
+ * Provides auth, account registration, profile avatar, role, and preferences.
+ * Session and role are saved to storage and restored on launch.
  */
 export function AppProvider({ children }: { children: React.ReactNode }) {
   const [isHydrating, setIsHydrating] = useState(true);
@@ -45,10 +46,33 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [notice, setNotice] = useState<UiNotice | null>(null);
   const noticeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  // Restore preferences, then the saved session and role. A session is dropped
+  // if its user no longer exists (account removed or admin disabled in .env).
   useEffect(() => {
     let mounted = true;
     (async () => {
-      const savedPrefs = await storage.getPreferences();
+      const [savedPrefs, savedSession, savedRole, accounts] = await Promise.all([
+        storage.getPreferences(),
+        storage.getSession(),
+        storage.getRole(),
+        storage.getAccounts(),
+      ]);
+      const sessionUser = savedSession?.username.toLowerCase();
+      const isKnownUser =
+        sessionUser !== undefined &&
+        (sessionUser === ADMIN_USERNAME ||
+          accounts.some((acc) => acc.username.toLowerCase() === sessionUser));
+
+      if (savedSession && isKnownUser) {
+        const savedAvatar = await storage.getAvatarUri(savedSession.username);
+        if (!mounted) return;
+        setSession(savedSession);
+        setAvatarUriState(savedAvatar);
+        setRoleState(savedRole ?? savedPrefs.defaultRole);
+      } else if (savedSession) {
+        await storage.clearSession();
+      }
+
       if (!mounted) return;
       setPreferences(savedPrefs);
       setIsHydrating(false);
@@ -84,6 +108,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     async (resolvedUsername: string) => {
       const nextSession: AuthSession = { username: resolvedUsername, signedInAt: Date.now() };
       setSession(nextSession);
+      await storage.setSession(nextSession);
       const savedAvatar = await storage.getAvatarUri(resolvedUsername);
       setAvatarUriState(savedAvatar);
       if (preferences.defaultRole) {
