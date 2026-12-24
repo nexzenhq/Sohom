@@ -1,0 +1,19 @@
+{
+	"$schema": "./node_modules/oxfmt/configuration_schema.json",
+	"useTabs": true,
+	"semi": true,
+	"singleQuote": false,
+	"trailingComma": "all",
+	"printWidth": 90,
+	"ignorePatterns": [
+		"bun.lock",
+		"AGENTS.md",
+		".agents/**",
+		".expo/**",
+		"dist/**",
+		"web-build/**",
+		"ios/**",
+		"android/**",
+		"assets/**"
+	]
+}

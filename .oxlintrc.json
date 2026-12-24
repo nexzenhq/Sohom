@@ -1,0 +1,30 @@
+{
+	"$schema": "./node_modules/oxlint/configuration_schema.json",
+	"plugins": ["typescript", "unicorn", "oxc", "react", "import"],
+	"categories": {
+		"correctness": "error"
+	},
+	"rules": {
+		"typescript/no-explicit-any": "error",
+		"react/react-in-jsx-scope": "off",
+		"react/rules-of-hooks": "error",
+		"react/exhaustive-deps": "error",
+		"react/no-deriving-state-in-effects": "error"
+	},
+	"env": {
+		"builtin": true,
+		"browser": true
+	},
+	"globals": {
+		"__DEV__": "readonly"
+	},
+	"ignorePatterns": [
+		".agents/**",
+		".expo/**",
+		"dist/**",
+		"web-build/**",
+		"ios/**",
+		"android/**",
+		"assets/**"
+	]
+}

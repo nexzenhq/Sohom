@@ -15,13 +15,15 @@ Use `bunx` instead of `npx` if the project uses bun (`bun.lock` present).
 ```bash
 npx expo install <package>  # ALWAYS use instead of npm/yarn/pnpm/bun add — resolves SDK-compatible versions
 npx expo start              # start the dev server
-npx expo lint               # lint
-npx tsc --noEmit            # typecheck
+bun run lint                # lint (oxlint, config in .oxlintrc.json)
+bun run format              # format (oxfmt, config in .oxfmtrc.json)
+bun run typecheck           # typecheck (tsc --noEmit)
+bun run verify              # format check + lint + typecheck
 npx expo-doctor             # diagnose dependency and config issues
 npx expo install --fix      # fix incompatible package versions
 ```
 
-Run lint and typecheck before declaring any task done.
+Run `bun run verify` before declaring any task done. Do not use `expo lint`; this project uses oxlint, not ESLint.
 
 ## Navigation & Routing
 
