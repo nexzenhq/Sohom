@@ -21,7 +21,7 @@ import { GlassButton, GlassCard } from '@/components/ui/glass';
 import { MaxContentWidth, Spacing } from '@/constants/theme';
 import { useAppState } from '@/context/app-context';
 import { RADIUS_OPTIONS_KM, useListings } from '@/hooks/useListings';
-import { useLocationTracking } from '@/hooks/useLocationTracking';
+import { useLocationStore } from '@/stores/location-store';
 import { FoodRole } from '@/types/food';
 
 type AuthMode = 'signin' | 'register';
@@ -31,7 +31,6 @@ export default function HomeScreen() {
   const {
     isHydrating,
     isAuthenticated,
-    username,
     avatarUri,
     role,
     notice,
@@ -42,7 +41,7 @@ export default function HomeScreen() {
     dismissNotice,
   } = useAppState();
 
-  const location = useLocationTracking();
+  const location = useLocationStore();
   const {
     listings,
     activeBroadcast,
@@ -54,11 +53,7 @@ export default function HomeScreen() {
     setRadiusKm,
     extendBroadcast,
     togglePauseBroadcast,
-  } = useListings({
-    origin: location.coords,
-    username,
-    onNotice: showNotice,
-  });
+  } = useListings();
 
   const [authMode, setAuthMode] = useState<AuthMode>('signin');
   const [inputUser, setInputUser] = useState('');

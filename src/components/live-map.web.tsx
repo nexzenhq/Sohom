@@ -7,7 +7,7 @@ import { NoticeBanner } from '@/components/NoticeBanner';
 import { GlassCard } from '@/components/ui/glass';
 import { useAppState } from '@/context/app-context';
 import { RADIUS_OPTIONS_KM, useListings } from '@/hooks/useListings';
-import { useLocationTracking } from '@/hooks/useLocationTracking';
+import { useLocationStore } from '@/stores/location-store';
 
 export interface LiveMapViewProps {
   initialListingId?: string;
@@ -15,15 +15,11 @@ export interface LiveMapViewProps {
 }
 
 export function LiveMapView({ initialMode }: LiveMapViewProps) {
-  const { role, username, notice, showNotice, dismissNotice } = useAppState();
+  const { role, notice, dismissNotice } = useAppState();
   const activeRole =
     initialMode === 'looking' || initialMode === 'serving' ? initialMode : role;
-  const location = useLocationTracking();
-  const { listings, radiusKm, setRadiusKm } = useListings({
-    origin: location.coords,
-    username,
-    onNotice: showNotice,
-  });
+  const location = useLocationStore();
+  const { listings, radiusKm, setRadiusKm } = useListings();
 
   const lat = location.coords?.latitude ?? 23.8103;
   const lng = location.coords?.longitude ?? 90.4125;

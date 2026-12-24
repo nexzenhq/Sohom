@@ -12,7 +12,6 @@ import { GlassButton, GlassCard } from '@/components/ui/glass';
 import { MaxContentWidth, Spacing } from '@/constants/theme';
 import { useAppState } from '@/context/app-context';
 import { RADIUS_OPTIONS_KM, useListings } from '@/hooks/useListings';
-import { useLocationTracking } from '@/hooks/useLocationTracking';
 import { FoodRole } from '@/types/food';
 
 export default function ProfileScreen() {
@@ -31,12 +30,7 @@ export default function ProfileScreen() {
     dismissNotice,
   } = useAppState();
 
-  const location = useLocationTracking();
-  const { stats, isBusy, refresh, resetDemoListings } = useListings({
-    origin: location.coords,
-    username,
-    onNotice: showNotice,
-  });
+  const { stats, isBusy, radiusKm, setRadiusKm, refresh, resetDemoListings } = useListings();
 
   useFocusEffect(
     useCallback(() => {
@@ -75,7 +69,7 @@ export default function ProfileScreen() {
   };
 
   const handlePreferredRadius = async (km: number) => {
-    await updatePreferences({ preferredRadiusKm: km });
+    setRadiusKm(km);
     showNotice('info', `Preferred search radius set to ${km} km.`);
   };
 
@@ -222,7 +216,7 @@ export default function ProfileScreen() {
                       onPress={() => handlePreferredRadius(km)}
                       style={[
                         styles.chip,
-                        preferences.preferredRadiusKm === km && styles.chipActive,
+                        radiusKm === km && styles.chipActive,
                       ]}>
                       <Text style={styles.chipText}>{km} km</Text>
                     </Pressable>

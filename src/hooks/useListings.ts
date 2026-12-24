@@ -1,170 +1,143 @@
-import { useCallback, useEffect, useState } from 'react';
+import { keepPreviousData, useIsMutating, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useCallback } from 'react';
 
+import { useAppState } from '@/context/app-context';
 import { CreateBroadcastInput, listingsRepository } from '@/services/listings';
-import { storage } from '@/services/storage';
-import { ActivityEntry, FoodListing, GeoPoint, NoticeLevel, UserStats } from '@/types/food';
+import { useLocationStore } from '@/stores/location-store';
+import { useRadiusStore } from '@/stores/radius-store';
+import { ActivityEntry, FoodListing, GeoPoint, UserStats } from '@/types/food';
 
-export const RADIUS_OPTIONS_KM = [1, 3, 5, 10] as const;
+export { RADIUS_OPTIONS_KM } from '@/stores/radius-store';
 
-interface UseListingsOptions {
-  origin: GeoPoint | null;
-  username: string | null;
-  onNotice?: (level: NoticeLevel, message: string) => void;
+// Stable empty values, so effects that depend on these don't re-run every render.
+const EMPTY_STATS: UserStats = { mealsShared: 0, servingsClaimed: 0, activeBroadcasts: 0 };
+const EMPTY_LISTINGS: FoodListing[] = [];
+const EMPTY_ACTIVITY: ActivityEntry[] = [];
+
+/**
+ * Rounds to 3 decimals (~110 m) so the nearby query key only changes when the
+ * user actually moves, not on every GPS tick.
+ */
+function roundOrigin({ latitude, longitude }: GeoPoint): GeoPoint {
+  return { latitude: Math.round(latitude * 1000) / 1000, longitude: Math.round(longitude * 1000) / 1000 };
 }
 
-const EMPTY_STATS: UserStats = {
-  mealsShared: 0,
-  servingsClaimed: 0,
-  activeBroadcasts: 0,
+/** Query keys. Everything sits under `listingKeys.all` so one invalidation refreshes it all. */
+export const listingKeys = {
+  all: ['listings'] as const,
+  nearby: (origin: GeoPoint | null, radiusKm: number) =>
+    [...listingKeys.all, 'nearby', origin, radiusKm] as const,
+  activeBroadcast: (username: string | null) =>
+    [...listingKeys.all, 'activeBroadcast', username] as const,
+  stats: (username: string | null) => [...listingKeys.all, 'stats', username] as const,
+  activity: () => [...listingKeys.all, 'activity'] as const,
 };
 
 /**
- * Decouples nearby food listings, radius filtering, stats, activity, and mutations from UI.
+ * Nearby listings, the user's broadcast, stats, activity and listing mutations.
+ * Backed by one shared TanStack Query cache, so every screen sees the same data.
  */
-export function useListings({ origin, username, onNotice }: UseListingsOptions) {
-  const [listings, setListings] = useState<FoodListing[]>([]);
-  const [activeBroadcast, setActiveBroadcast] = useState<FoodListing | null>(null);
-  const [stats, setStats] = useState<UserStats>(EMPTY_STATS);
-  const [recentActivity, setRecentActivity] = useState<ActivityEntry[]>([]);
-  const [radiusKm, setRadiusKmState] = useState<number>(5);
-  const [isBusy, setIsBusy] = useState(false);
+export function useListings() {
+  const queryClient = useQueryClient();
+  const { username, showNotice } = useAppState();
+  const coords = useLocationStore((s) => s.coords);
+  const radiusKm = useRadiusStore((s) => s.radiusKm);
+  const setRadiusKm = useRadiusStore((s) => s.setRadiusKm);
 
-  useEffect(() => {
-    storage.getRadiusKm().then(setRadiusKmState);
-  }, []);
+  const origin = coords ? roundOrigin(coords) : null;
+
+  const nearbyQuery = useQuery({
+    queryKey: listingKeys.nearby(origin, radiusKm),
+    queryFn: () => (origin ? listingsRepository.listNearby(origin, radiusKm) : []),
+    enabled: origin !== null,
+    placeholderData: keepPreviousData,
+  });
+
+  const activeBroadcastQuery = useQuery({
+    queryKey: listingKeys.activeBroadcast(username),
+    queryFn: () => (username ? listingsRepository.getActiveBroadcastForUser(username) : null),
+    enabled: username !== null,
+  });
+
+  const statsQuery = useQuery({
+    queryKey: listingKeys.stats(username),
+    queryFn: () => (username ? listingsRepository.getStatsForUser(username) : EMPTY_STATS),
+    enabled: username !== null,
+  });
+
+  const activityQuery = useQuery({
+    queryKey: listingKeys.activity(),
+    queryFn: () => listingsRepository.getRecentActivity(4),
+  });
 
   const refresh = useCallback(
-    async (targetOrigin?: GeoPoint | null, targetRadius?: number) => {
-      const loc = targetOrigin ?? origin;
-      const rad = targetRadius ?? radiusKm;
-      if (loc) {
-        const nearby = await listingsRepository.listNearby(loc, rad);
-        setListings(nearby);
-      }
-      const activity = await listingsRepository.getRecentActivity(4);
-      setRecentActivity(activity);
+    () => queryClient.invalidateQueries({ queryKey: listingKeys.all }),
+    [queryClient]
+  );
 
-      if (username) {
-        const [mine, userStats] = await Promise.all([
-          listingsRepository.getActiveBroadcastForUser(username),
-          listingsRepository.getStatsForUser(username),
-        ]);
-        setActiveBroadcast(mine);
-        setStats(userStats);
+  // Shared by every listing mutation: refetch all listing data once it settles.
+  const mutationDefaults = {
+    mutationKey: listingKeys.all,
+    onSettled: refresh,
+  };
+
+  const createMutation = useMutation({
+    ...mutationDefaults,
+    mutationFn: (input: CreateBroadcastInput) => listingsRepository.createBroadcast(input),
+    onSuccess: (created) => showNotice('success', `Broadcast live: ${created.title}`),
+  });
+
+  const extendMutation = useMutation({
+    ...mutationDefaults,
+    mutationFn: (id: string) => listingsRepository.extendBroadcast(id),
+    onSuccess: (updated) => {
+      if (updated) showNotice('info', 'Broadcast extended by 30 minutes.');
+    },
+  });
+
+  const pauseMutation = useMutation({
+    ...mutationDefaults,
+    mutationFn: ({ id, paused }: { id: string; paused: boolean }) =>
+      listingsRepository.setBroadcastPaused(id, paused),
+    onSuccess: (updated, { paused }) => {
+      if (updated) showNotice('info', paused ? 'Broadcast paused.' : 'Broadcast resumed.');
+    },
+  });
+
+  const claimMutation = useMutation({
+    ...mutationDefaults,
+    mutationFn: ({ id, claimerName }: { id: string; claimerName: string }) =>
+      listingsRepository.claimListing(id, claimerName),
+    onSuccess: (updated) => {
+      if (updated) {
+        showNotice('success', `Claimed 1 serving (${updated.remainingServings} left).`);
       } else {
-        setActiveBroadcast(null);
-        setStats(EMPTY_STATS);
+        showNotice('warning', 'Listing is no longer available.');
       }
     },
-    [origin, radiusKm, username]
-  );
+  });
 
-  useEffect(() => {
-    refresh();
-  }, [refresh]);
+  const resetMutation = useMutation({
+    ...mutationDefaults,
+    mutationFn: () => listingsRepository.resetDemoListings(coords),
+    onSuccess: () => showNotice('info', 'Cached data cleared and demo listings reset.'),
+  });
 
-  const setRadiusKm = useCallback(
-    async (nextRadius: number) => {
-      setRadiusKmState(nextRadius);
-      await storage.setRadiusKm(nextRadius);
-      await refresh(origin, nextRadius);
-    },
-    [origin, refresh]
-  );
-
-  const createBroadcast = useCallback(
-    async (input: CreateBroadcastInput) => {
-      setIsBusy(true);
-      try {
-        const created = await listingsRepository.createBroadcast(input);
-        await refresh();
-        onNotice?.('success', `Broadcast live: ${created.title}`);
-        return created;
-      } finally {
-        setIsBusy(false);
-      }
-    },
-    [refresh, onNotice]
-  );
-
-  const extendBroadcast = useCallback(
-    async (id: string) => {
-      setIsBusy(true);
-      try {
-        const updated = await listingsRepository.extendBroadcast(id);
-        await refresh();
-        if (updated) onNotice?.('info', 'Broadcast extended by 30 minutes.');
-        return updated;
-      } finally {
-        setIsBusy(false);
-      }
-    },
-    [refresh, onNotice]
-  );
-
-  const togglePauseBroadcast = useCallback(
-    async (id: string, paused: boolean) => {
-      setIsBusy(true);
-      try {
-        const updated = await listingsRepository.setBroadcastPaused(id, paused);
-        await refresh();
-        if (updated) {
-          onNotice?.('info', paused ? 'Broadcast paused.' : 'Broadcast resumed.');
-        }
-        return updated;
-      } finally {
-        setIsBusy(false);
-      }
-    },
-    [refresh, onNotice]
-  );
-
-  const claimListing = useCallback(
-    async (id: string, claimerName: string) => {
-      setIsBusy(true);
-      try {
-        const updated = await listingsRepository.claimListing(id, claimerName);
-        await refresh();
-        if (updated) {
-          onNotice?.(
-            'success',
-            `Claimed 1 serving (${updated.remainingServings} left).`
-          );
-        } else {
-          onNotice?.('warning', 'Listing is no longer available.');
-        }
-        return updated;
-      } finally {
-        setIsBusy(false);
-      }
-    },
-    [refresh, onNotice]
-  );
-
-  const resetDemoListings = useCallback(async () => {
-    setIsBusy(true);
-    try {
-      await listingsRepository.resetDemoListings(origin);
-      await refresh();
-      onNotice?.('info', 'Cached data cleared and demo listings reset.');
-    } finally {
-      setIsBusy(false);
-    }
-  }, [origin, refresh, onNotice]);
+  const isBusy = useIsMutating({ mutationKey: listingKeys.all }) > 0;
 
   return {
-    listings,
-    activeBroadcast,
-    stats,
-    recentActivity,
+    listings: nearbyQuery.data ?? EMPTY_LISTINGS,
+    activeBroadcast: activeBroadcastQuery.data ?? null,
+    stats: statsQuery.data ?? EMPTY_STATS,
+    recentActivity: activityQuery.data ?? EMPTY_ACTIVITY,
     radiusKm,
     isBusy,
     refresh,
     setRadiusKm,
-    createBroadcast,
-    extendBroadcast,
-    togglePauseBroadcast,
-    claimListing,
-    resetDemoListings,
+    createBroadcast: createMutation.mutateAsync,
+    extendBroadcast: extendMutation.mutateAsync,
+    togglePauseBroadcast: (id: string, paused: boolean) => pauseMutation.mutateAsync({ id, paused }),
+    claimListing: (id: string, claimerName: string) => claimMutation.mutateAsync({ id, claimerName }),
+    resetDemoListings: () => resetMutation.mutateAsync(),
   };
 }

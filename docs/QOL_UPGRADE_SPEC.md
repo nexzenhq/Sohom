@@ -15,7 +15,7 @@
 1. `src/types/food.ts` — Shared types for Role, AuthSession, FoodListing, GeoPoint, UiNotice.
 2. `src/services/storage.ts` — Typed persistence wrapper (session, role, queued mutations).
 3. `src/services/listings.ts` — Repository interface + mock/local store with TTL expiry & Haversine distance.
-4. `src/hooks/useLocationTracking.ts` — Permission states, accuracy, staleness, cleanup, retry.
+4. `src/stores/location-store.ts` (Zustand): one app-wide GPS watcher with permission states, accuracy, staleness, cleanup, and retry.
 5. `src/components/ErrorBoundary.tsx` & `src/components/NoticeBanner.tsx` — Crash containment + non-blocking feedback.
 6. Upgrade existing screens/map:
    - Auth/Login: `__DEV__` quick-fill guard, submit lock, persisted session restore.

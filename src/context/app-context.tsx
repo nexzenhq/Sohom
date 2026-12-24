@@ -214,9 +214,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       const next: UserPreferences = { ...preferences, ...patch };
       setPreferences(next);
       await storage.setPreferences(next);
-      if (patch.preferredRadiusKm !== undefined) {
-        await storage.setRadiusKm(patch.preferredRadiusKm);
-      }
     },
     [preferences]
   );

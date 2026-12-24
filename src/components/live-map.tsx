@@ -10,7 +10,7 @@ import { GlassButton, GlassCard } from '@/components/ui/glass';
 import { BottomTabInset } from '@/constants/theme';
 import { useAppState } from '@/context/app-context';
 import { RADIUS_OPTIONS_KM, useListings } from '@/hooks/useListings';
-import { useLocationTracking } from '@/hooks/useLocationTracking';
+import { useLocationStore } from '@/stores/location-store';
 import { FoodListing } from '@/types/food';
 
 type WebViewHandle = {
@@ -149,7 +149,7 @@ export function LiveMapView({ initialListingId, initialMode }: LiveMapViewProps)
   const { role, username, preferences, notice, showNotice, dismissNotice } = useAppState();
   const activeRole =
     initialMode === 'looking' || initialMode === 'serving' ? initialMode : role;
-  const location = useLocationTracking();
+  const location = useLocationStore();
 
   const {
     listings,
@@ -161,11 +161,7 @@ export function LiveMapView({ initialListingId, initialMode }: LiveMapViewProps)
     extendBroadcast,
     togglePauseBroadcast,
     claimListing,
-  } = useListings({
-    origin: location.coords,
-    username,
-    onNotice: showNotice,
-  });
+  } = useListings();
 
   const [webReady, setWebReady] = useState(false);
   const [selectedListingId, setSelectedListingId] = useState<string | null>(

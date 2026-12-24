@@ -14,7 +14,6 @@ const KEYS = {
   role: '@food_service/role',
   listings: '@food_service/listings',
   mutations: '@food_service/queued_mutations',
-  radiusKm: '@food_service/radius_km',
   preferences: '@food_service/preferences',
   accounts: '@food_service/accounts',
   avatars: '@food_service/avatars',
@@ -22,7 +21,6 @@ const KEYS = {
 
 export const DEFAULT_PREFERENCES: UserPreferences = {
   defaultRole: null,
-  preferredRadiusKm: 5,
   notificationsEnabled: true,
   devPerfMonitorEnabled: false,
 };
@@ -68,9 +66,6 @@ export const storage = {
     await writeJson(KEYS.mutations, [...current, mutation]);
   },
   clearQueuedMutations: () => writeJson(KEYS.mutations, []),
-
-  getRadiusKm: () => readJson<number>(KEYS.radiusKm, 5),
-  setRadiusKm: (radiusKm: number) => writeJson(KEYS.radiusKm, radiusKm),
 
   getPreferences: async (): Promise<UserPreferences> => {
     const saved = await readJson<Partial<UserPreferences>>(KEYS.preferences, {});

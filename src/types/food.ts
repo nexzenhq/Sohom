@@ -56,7 +56,6 @@ export interface UiNotice {
 
 export interface UserPreferences {
   defaultRole: FoodRole;
-  preferredRadiusKm: number;
   notificationsEnabled: boolean;
   devPerfMonitorEnabled: boolean;
 }
