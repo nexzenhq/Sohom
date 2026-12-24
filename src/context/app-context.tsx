@@ -25,8 +25,13 @@ interface AppContextValue {
 
 const AppContext = createContext<AppContextValue | undefined>(undefined);
 
-const ADMIN_USERNAMES = new Set(['admin', 'ädmin']);
-const ADMIN_PASSWORD = '1234';
+/**
+ * Demo admin login, read from `.env` (see `.env.example`).
+ * Admin login is disabled when either value is unset.
+ * EXPO_PUBLIC_ values are inlined into the JS bundle, so treat them as public.
+ */
+const ADMIN_USERNAME = process.env.EXPO_PUBLIC_ADMIN_USERNAME?.trim().toLowerCase() || null;
+const ADMIN_PASSWORD = process.env.EXPO_PUBLIC_ADMIN_PASSWORD || null;
 
 /**
  * Provides session-scoped auth, account registration, profile avatar, role, and preferences.
@@ -98,8 +103,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         return { ok: false, error: 'Please enter both username and password.' };
       }
 
-      if (ADMIN_USERNAMES.has(normalized) && password === ADMIN_PASSWORD) {
-        await applyAuthenticatedUser('admin');
+      const isAdmin =
+        ADMIN_USERNAME !== null &&
+        ADMIN_PASSWORD !== null &&
+        normalized === ADMIN_USERNAME &&
+        password === ADMIN_PASSWORD;
+      if (isAdmin) {
+        await applyAuthenticatedUser(ADMIN_USERNAME);
         return { ok: true };
       }
 
@@ -132,7 +142,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       if (password.length < 4) {
         return { ok: false, error: 'Password must be at least 4 characters.' };
       }
-      if (ADMIN_USERNAMES.has(normalized)) {
+      if (normalized === ADMIN_USERNAME) {
         return { ok: false, error: 'That username is reserved.' };
       }
 

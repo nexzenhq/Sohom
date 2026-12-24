@@ -33,7 +33,11 @@ Instead of charity spectacles, Sohom uses a fast, privacy-safe map to help resta
    ```bash
    bun install
    ```
-3. Start the dev server:
+3. Create your env file and fill in the values:
+   ```bash
+   cp .env.example .env
+   ```
+4. Start the dev server:
    ```bash
    bun run start
    ```
