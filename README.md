@@ -20,12 +20,22 @@ Instead of charity spectacles, Sohom uses a fast, privacy-safe map to help resta
 ## Getting Started
 
 ### Prerequisites
-- Node.js (LTS)
-- npm or yarn
+- [Bun](https://bun.sh/)
 - [Expo Go](https://expo.dev/client) on an Android device (or an Android emulator)
 
 ### Installation
 1. Clone the repository:
    ```bash
-   git clone [https://github.com/nexzenhq/Sohom.git](https://github.com/nexzenhq/Sohom.git)
+   git clone https://github.com/nexzenhq/Sohom.git
    cd Sohom
+   ```
+2. Install dependencies:
+   ```bash
+   bun install
+   ```
+3. Start the dev server:
+   ```bash
+   bun run start
+   ```
+
+Add packages with `bunx expo install <package>` so versions stay compatible with the Expo SDK.
