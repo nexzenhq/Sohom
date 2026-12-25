@@ -1,6 +1,6 @@
 # Sohom
 
-Sohom ("I am That") is an Android-first, low-bandwidth app for dignity-first food surplus rescue in Bangladesh. Restaurants, venues, NGOs and volunteers share and claim surplus meals on a live map. It is built with Expo SDK 58, React Native, Expo Router, Uniwind (Tailwind CSS v4), Zustand and TanStack Query.
+Sohom is a mobile food-sharing app that connects people with extra meals ("Serving Food") to nearby people who need them ("Looking for Food").
 
 ## What makes Sohom special?
 
