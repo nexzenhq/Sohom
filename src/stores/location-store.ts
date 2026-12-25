@@ -38,7 +38,7 @@ export const useLocationStore = create<LocationState>()(() => ({
 
 const { setState, getState } = useLocationStore;
 
-function applyFix(loc: Location.LocationObject) {
+const applyFix = (loc: Location.LocationObject) => {
 	const now = Date.now();
 	setState({
 		coords: {
@@ -53,10 +53,10 @@ function applyFix(loc: Location.LocationObject) {
 		isLoading: false,
 		error: null,
 	});
-}
+};
 
 /** Requests permission and takes one fix. Resolves to whether permission was granted. */
-async function fetchInitialPosition(): Promise<boolean> {
+const fetchInitialPosition = async (): Promise<boolean> => {
 	setState({ isLoading: true, error: null });
 	try {
 		const { status } = await Location.requestForegroundPermissionsAsync();
@@ -80,13 +80,13 @@ async function fetchInitialPosition(): Promise<boolean> {
 		});
 		return false;
 	}
-}
+};
 
 /**
  * Starts the single GPS watcher and staleness check. Returns a cleanup function.
  * Call once from the root layout.
  */
-export function startLocationTracking(): () => void {
+export const startLocationTracking = () => {
 	let active = true;
 	let subscription: Location.LocationSubscription | null = null;
 
@@ -123,4 +123,4 @@ export function startLocationTracking(): () => void {
 		subscription?.remove();
 		clearInterval(staleTimer);
 	};
-}
+};

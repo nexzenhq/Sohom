@@ -11,8 +11,8 @@ export type TextFieldProps = Omit<TextInputProps, "placeholderTextColor"> & {
 	trailing?: ReactNode;
 };
 
-/** Labeled input in a big rounded box, like the prompt field in the reference. */
-export function TextField({ label, icon, trailing, ...inputProps }: TextFieldProps) {
+/** Labeled input in a big rounded box. */
+export const TextField = ({ label, icon, trailing, ...inputProps }: TextFieldProps) => {
 	return (
 		<View className="gap-2">
 			<AppText variant="label" tone="muted" className="px-1">
@@ -31,4 +31,4 @@ export function TextField({ label, icon, trailing, ...inputProps }: TextFieldPro
 			</View>
 		</View>
 	);
-}
+};

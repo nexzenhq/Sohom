@@ -11,8 +11,8 @@ export interface SectionHeaderProps {
 	trailing?: ReactNode;
 }
 
-/** Icon + title row above a group of cards ("Proxima A*" row in the reference). */
-export function SectionHeader({ title, icon, trailing }: SectionHeaderProps) {
+/** Icon + title row above a group of cards. */
+export const SectionHeader = ({ title, icon, trailing }: SectionHeaderProps) => {
 	return (
 		<View className="flex-row items-center gap-2.5 px-1">
 			{icon ? <Icon name={icon} size={20} colorClassName="accent-foreground" /> : null}
@@ -22,4 +22,4 @@ export function SectionHeader({ title, icon, trailing }: SectionHeaderProps) {
 			{trailing}
 		</View>
 	);
-}
+};

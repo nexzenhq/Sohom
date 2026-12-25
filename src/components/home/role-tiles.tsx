@@ -24,7 +24,7 @@ interface RoleTileProps {
  * One tappable mode tile, tinted with its own role color so each mode is recognizable
  * even when another role is active.
  */
-export function RoleTile({ role, currentRole, onSelect, className }: RoleTileProps) {
+export const RoleTile = ({ role, currentRole, onSelect, className }: RoleTileProps) => {
 	const tile = ROLE_TILES[role];
 	const selected = currentRole === role;
 
@@ -50,4 +50,4 @@ export function RoleTile({ role, currentRole, onSelect, className }: RoleTilePro
 			</Card>
 		</RoleScope>
 	);
-}
+};

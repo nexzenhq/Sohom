@@ -7,7 +7,8 @@ import { Card } from "@/components/ui/Card";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { Icon } from "@/components/ui/styled";
 import { TextField } from "@/components/ui/TextField";
-import { useAppState } from "@/context/app-context";
+import { useNoticeStore } from "@/stores/notice-store";
+import { useSessionStore } from "@/stores/session-store";
 
 type AuthMode = "signin" | "register";
 
@@ -16,9 +17,11 @@ const AUTH_TABS = [
 	{ value: "register", label: "Create account" },
 ] as const;
 
-/** Sign-in / register form. Owns its own form state and calls `login` / `register` from app context. */
-export function AuthCard() {
-	const { login, register, showNotice } = useAppState();
+/** Sign-in / register form. Owns its own form state and calls `login` / `register` from the session store. */
+export const AuthCard = () => {
+	const login = useSessionStore((s) => s.login);
+	const register = useSessionStore((s) => s.register);
+	const showNotice = useNoticeStore((s) => s.showNotice);
 	const [authMode, setAuthMode] = useState<AuthMode>("signin");
 	const [inputUser, setInputUser] = useState("");
 	const [inputPass, setInputPass] = useState("");
@@ -29,14 +32,14 @@ export function AuthCard() {
 
 	const isSignIn = authMode === "signin";
 
-	const switchAuthMode = (nextMode: AuthMode) => {
+	const handleAuthModeChange = (nextMode: AuthMode) => {
 		setAuthMode(nextMode);
 		setErrorMsg(null);
 		setConfirmPass("");
 	};
 
 	// Wraps a setter so typing also clears any visible error.
-	const clearErrorOnChange = (setter: (text: string) => void) => (text: string) => {
+	const handleFieldChange = (setter: (text: string) => void) => (text: string) => {
 		setter(text);
 		if (errorMsg) setErrorMsg(null);
 	};
@@ -55,7 +58,7 @@ export function AuthCard() {
 				: await register(inputUser, inputPass);
 
 			if (!result.ok) {
-				setErrorMsg(result.error ?? "Authentication failed.");
+				setErrorMsg(result.error);
 				return;
 			}
 			setErrorMsg(null);
@@ -72,14 +75,18 @@ export function AuthCard() {
 
 	return (
 		<Card className="gap-5">
-			<SegmentedControl options={AUTH_TABS} value={authMode} onChange={switchAuthMode} />
+			<SegmentedControl
+				options={AUTH_TABS}
+				value={authMode}
+				onChange={handleAuthModeChange}
+			/>
 
 			<View className="gap-4">
 				<TextField
 					label="Username"
 					icon="person-outline"
 					value={inputUser}
-					onChangeText={clearErrorOnChange(setInputUser)}
+					onChangeText={handleFieldChange(setInputUser)}
 					placeholder="Your username"
 					autoCapitalize="none"
 					autoCorrect={false}
@@ -93,7 +100,7 @@ export function AuthCard() {
 					label="Password"
 					icon="lock-closed-outline"
 					value={inputPass}
-					onChangeText={clearErrorOnChange(setInputPass)}
+					onChangeText={handleFieldChange(setInputPass)}
 					placeholder={isSignIn ? "Your password" : "At least 4 characters"}
 					secureTextEntry={!showPassword}
 					autoComplete={isSignIn ? "current-password" : "new-password"}
@@ -106,7 +113,7 @@ export function AuthCard() {
 							accessibilityRole="button"
 							accessibilityLabel={showPassword ? "Hide password" : "Show password"}
 							onPress={() => setShowPassword((prev) => !prev)}
-							hitSlop={8}
+							className="-mr-3 size-11 items-center justify-center"
 						>
 							<Icon
 								name={showPassword ? "eye-off-outline" : "eye-outline"}
@@ -122,7 +129,7 @@ export function AuthCard() {
 						label="Confirm password"
 						icon="checkmark-circle-outline"
 						value={confirmPass}
-						onChangeText={clearErrorOnChange(setConfirmPass)}
+						onChangeText={handleFieldChange(setConfirmPass)}
 						placeholder="Type it again"
 						secureTextEntry={!showPassword}
 						autoComplete="new-password"
@@ -156,10 +163,10 @@ export function AuthCard() {
 			/>
 		</Card>
 	);
-}
+};
 
 /** Placeholder card shown while the saved session is being restored. */
-export function AuthLoadingCard() {
+export const AuthLoadingCard = () => {
 	return (
 		<Card className="flex-row items-center gap-3">
 			<ActivityIndicator size="small" colorClassName="accent-accent" />
@@ -168,4 +175,4 @@ export function AuthLoadingCard() {
 			</AppText>
 		</Card>
 	);
-}
+};

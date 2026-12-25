@@ -56,9 +56,8 @@ Expo ships breaking changes every SDK release. Before writing code that touches 
 - `src/app/` holds Expo Router screens only (`index`, `profile`, `explore`); `_layout.tsx` wires fonts, providers and the global notice. Keep non-route code out of it.
 - `src/components/ui/` is the base UI kit (t3code pattern): `AppText`, `Button`, `Card`, `Screen`, `TextField` and friends. `styled.ts` wraps third-party components with `withUniwind`.
 - `src/components/home/` holds the home screen pieces; `live-map.tsx` is the Leaflet map in a WebView (`live-map.web.tsx` is the web fallback).
-- `src/context/app-context.tsx` owns auth, preferences, role and notices.
-- `src/stores/` holds Zustand stores (location, radius); `src/hooks/useListings.ts` wraps listings in TanStack Query.
-- `src/services/listings.ts` defines the `ListingsRepository` interface with a local AsyncStorage mock; swap in a real backend behind the same interface.
+- `src/stores/` holds Zustand stores: `session` (auth, role, avatars), `preferences`, `notice`, `location` and `radius`. `src/hooks/useListings.ts` wraps listings in TanStack Query.
+- `src/services/listings.ts` defines the `ListingsRepository` interface with a local AsyncStorage mock; swap in a real backend behind the same interface. `src/services/storage.ts` holds the mock's listings and accounts.
 - `oxlint-plugin-sohom/` holds project lint rules, each with a test. `scripts/` holds Bun tooling.
 
 ## Taste

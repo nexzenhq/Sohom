@@ -27,7 +27,7 @@ const TONE_CLASSES = {
 } as const;
 
 /** Pill button. `primary` follows the current role accent. */
-export function Button({
+export const Button = ({
 	label,
 	onPress,
 	icon,
@@ -38,7 +38,7 @@ export function Button({
 	fullWidth,
 	accessibilityHint,
 	className,
-}: ButtonProps) {
+}: ButtonProps) => {
 	const [containerClass, labelClass, iconClass] = TONE_CLASSES[tone];
 	const inactive = Boolean(disabled || loading);
 
@@ -52,7 +52,7 @@ export function Button({
 			onPress={onPress}
 			className={cn(
 				"flex-row items-center justify-center gap-2 rounded-full active:opacity-75",
-				size === "compact" ? "min-h-9 px-4" : "min-h-[52px] px-6",
+				size === "compact" ? "min-h-11 px-4" : "min-h-[52px] px-6",
 				fullWidth ? "w-full" : "self-start",
 				containerClass,
 				disabled && "opacity-40",
@@ -76,4 +76,4 @@ export function Button({
 			</AppText>
 		</Pressable>
 	);
-}
+};

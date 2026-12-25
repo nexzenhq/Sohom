@@ -5,7 +5,7 @@ import { cn } from "@/lib/cn";
 
 export interface CardProps {
 	children: ReactNode;
-	/** Makes the whole card tappable, like the suggestion tiles in the reference. */
+	/** Makes the whole card tappable. */
 	onPress?: () => void;
 	accessibilityLabel?: string;
 	/** Draws an accent ring, for the selected tile in a group. */
@@ -14,13 +14,13 @@ export interface CardProps {
 }
 
 /** Rounded dark surface. Base building block for every panel in the app. */
-export function Card({
+export const Card = ({
 	children,
 	onPress,
 	accessibilityLabel,
 	selected,
 	className,
-}: CardProps) {
+}: CardProps) => {
 	const classes = cn(
 		"rounded-[28px] border bg-card p-5",
 		selected ? "border-accent" : "border-border",
@@ -40,4 +40,4 @@ export function Card({
 			{children}
 		</Pressable>
 	);
-}
+};

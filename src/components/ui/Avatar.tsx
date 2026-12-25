@@ -11,7 +11,7 @@ export interface AvatarProps {
 }
 
 /** Round profile photo with a person icon fallback. */
-export function Avatar({ uri, size = "small", className }: AvatarProps) {
+export const Avatar = ({ uri, size = "small", className }: AvatarProps) => {
 	return (
 		<View
 			className={cn(
@@ -31,4 +31,4 @@ export function Avatar({ uri, size = "small", className }: AvatarProps) {
 			)}
 		</View>
 	);
-}
+};

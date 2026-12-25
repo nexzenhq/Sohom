@@ -17,14 +17,14 @@ export interface ListRowProps {
 }
 
 /** Icon + title/subtitle row used in lists and settings. */
-export function ListRow({
+export const ListRow = ({
 	title,
 	subtitle,
 	icon,
 	trailing,
 	onPress,
 	className,
-}: ListRowProps) {
+}: ListRowProps) => {
 	const content = (
 		<>
 			{icon ? (
@@ -60,7 +60,7 @@ export function ListRow({
 			{content}
 		</Pressable>
 	);
-}
+};
 
 export interface SwitchRowProps {
 	title: string;
@@ -70,8 +70,7 @@ export interface SwitchRowProps {
 	onValueChange: (value: boolean) => void;
 }
 
-/** ListRow with a toggle. */
-export function SwitchRow({ value, onValueChange, ...rowProps }: SwitchRowProps) {
+export const SwitchRow = ({ value, onValueChange, ...rowProps }: SwitchRowProps) => {
 	return (
 		<ListRow
 			{...rowProps}
@@ -87,4 +86,4 @@ export function SwitchRow({ value, onValueChange, ...rowProps }: SwitchRowProps)
 			}
 		/>
 	);
-}
+};

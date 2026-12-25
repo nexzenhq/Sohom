@@ -2,7 +2,7 @@ import { Text, type TextProps } from "react-native";
 
 import { cn } from "@/lib/cn";
 
-/** Type scale. Mirrors the reference: big airy display text, compact UI text. */
+/** Type scale: big airy display text, compact UI text. */
 const VARIANT_CLASSES = {
 	display: "text-[38px] leading-[44px] tracking-tight font-sans-medium",
 	title: "text-2xl leading-8 tracking-tight font-sans-semibold",
@@ -28,16 +28,16 @@ export type AppTextProps = TextProps & {
 };
 
 /** Every piece of text goes through this so it gets Inter and the token colors. */
-export function AppText({
+export const AppText = ({
 	className,
 	variant = "body",
 	tone = "default",
 	...props
-}: AppTextProps) {
+}: AppTextProps) => {
 	return (
 		<Text
 			className={cn("font-sans", VARIANT_CLASSES[variant], TONE_CLASSES[tone], className)}
 			{...props}
 		/>
 	);
-}
+};

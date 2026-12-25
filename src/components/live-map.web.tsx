@@ -6,10 +6,10 @@ import { Card } from "@/components/ui/Card";
 import { ChipGroup } from "@/components/ui/Chip";
 import { IconButton } from "@/components/ui/IconButton";
 import { RoleScope } from "@/components/ui/Screen";
-import { useAppState } from "@/context/app-context";
 import { RADIUS_OPTIONS_KM, useListings } from "@/hooks/useListings";
 import { ROLE_THEMES, roleKey } from "@/lib/design-tokens";
 import { useLocationStore } from "@/stores/location-store";
+import { useSessionStore } from "@/stores/session-store";
 
 const RADIUS_CHIPS = RADIUS_OPTIONS_KM.map((km) => ({ value: km, label: `${km} km` }));
 
@@ -19,9 +19,9 @@ export interface LiveMapViewProps {
 }
 
 /** Web fallback: an embedded OSM iframe plus location and radius info. */
-export function LiveMapView({ initialMode }: LiveMapViewProps) {
+export const LiveMapView = ({ initialMode }: LiveMapViewProps) => {
 	const router = useRouter();
-	const { role } = useAppState();
+	const role = useSessionStore((s) => s.role);
 	const activeRole =
 		initialMode === "looking" || initialMode === "serving" ? initialMode : role;
 	const location = useLocationStore();
@@ -63,4 +63,4 @@ export function LiveMapView({ initialMode }: LiveMapViewProps) {
 			</View>
 		</RoleScope>
 	);
-}
+};

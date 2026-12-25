@@ -20,7 +20,7 @@ const splashKeyframe = new Keyframe({
  * Copy of the native splash drawn in JS. Once it lays out it hides the native splash,
  * then fades itself out and unmounts.
  */
-export function AnimatedSplashOverlay() {
+export const AnimatedSplashOverlay = () => {
 	const [animate, setAnimate] = useState(false);
 	const [visible, setVisible] = useState(true);
 
@@ -57,4 +57,4 @@ export function AnimatedSplashOverlay() {
 			{image}
 		</View>
 	);
-}
+};

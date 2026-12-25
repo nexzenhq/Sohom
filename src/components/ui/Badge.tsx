@@ -22,7 +22,7 @@ export interface BadgeProps {
 }
 
 /** Tiny status pill, e.g. "Active" or "Paused". */
-export function Badge({ label, tone = "neutral", dot }: BadgeProps) {
+export const Badge = ({ label, tone = "neutral", dot }: BadgeProps) => {
 	const [containerClass, textClass, dotClass] = TONE_CLASSES[tone];
 	return (
 		<View
@@ -37,4 +37,4 @@ export function Badge({ label, tone = "neutral", dot }: BadgeProps) {
 			</AppText>
 		</View>
 	);
-}
+};

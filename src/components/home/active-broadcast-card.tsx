@@ -22,13 +22,13 @@ interface ActiveBroadcastCardProps {
 }
 
 /** The server's live broadcast with pause / extend actions, or a start prompt. */
-export function ActiveBroadcastCard({
+export const ActiveBroadcastCard = ({
 	broadcast,
 	isBusy,
 	onTogglePause,
 	onExtend,
 	onStart,
-}: ActiveBroadcastCardProps) {
+}: ActiveBroadcastCardProps) => {
 	if (!broadcast) {
 		return (
 			<Card className="gap-3 p-4">
@@ -86,4 +86,4 @@ export function ActiveBroadcastCard({
 			</View>
 		</Card>
 	);
-}
+};

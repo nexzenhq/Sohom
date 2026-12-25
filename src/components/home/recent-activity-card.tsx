@@ -9,7 +9,7 @@ const formatTime = (timestamp: number) =>
 	new Date(timestamp).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 
 /** Feed of the latest broadcast / claim actions. */
-export function RecentActivityCard({ entries }: { entries: ActivityEntry[] }) {
+export const RecentActivityCard = ({ entries }: { entries: ActivityEntry[] }) => {
 	return (
 		<Card className="gap-2.5 p-4">
 			<AppText variant="headline">Recent activity</AppText>
@@ -34,4 +34,4 @@ export function RecentActivityCard({ entries }: { entries: ActivityEntry[] }) {
 			)}
 		</Card>
 	);
-}
+};

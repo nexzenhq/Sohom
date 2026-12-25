@@ -61,13 +61,13 @@ if (unknown.length > 0) {
 const scenes = requested.filter(isScene);
 
 /** First non-internal IPv4, so an emulator (or a device) can reach Metro on this machine. */
-function lanIpv4(): string {
+const lanIpv4 = (): string => {
 	const address = Object.values(networkInterfaces())
 		.flatMap((entries) => entries ?? [])
 		.find((entry) => entry.family === "IPv4" && !entry.internal);
 	if (!address) throw new Error("No LAN IPv4 address found; pass --host.");
 	return address.address;
-}
+};
 
 // The iOS Simulator shares the Mac's network; an Android emulator needs the LAN address.
 const host = values.host ?? (platform === "ios" ? "127.0.0.1" : lanIpv4());
@@ -76,14 +76,14 @@ const outDir = join(process.cwd(), ".shots", "mobile", platform);
 mkdirSync(outDir, { recursive: true });
 
 /** Runs a command and returns stdout, exiting with its stderr on failure. */
-function run(cmd: string[]): Uint8Array {
+const run = (cmd: string[]): Uint8Array => {
 	const proc = Bun.spawnSync(cmd, { stdout: "pipe", stderr: "pipe" });
 	if (proc.exitCode !== 0) {
 		console.error(`\`${cmd.join(" ")}\` failed:\n${proc.stderr.toString()}`);
 		process.exit(1);
 	}
 	return proc.stdout;
-}
+};
 
 const DRIVERS: Record<
 	Platform,

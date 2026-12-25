@@ -15,9 +15,11 @@ import { Screen } from "@/components/ui/Screen";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { StatRow } from "@/components/ui/StatRow";
 import { Icon } from "@/components/ui/styled";
-import { useAppState } from "@/context/app-context";
 import { RADIUS_OPTIONS_KM, useListings } from "@/hooks/useListings";
 import { ROLE_THEMES, roleKey } from "@/lib/design-tokens";
+import { useNoticeStore } from "@/stores/notice-store";
+import { usePreferencesStore } from "@/stores/preferences-store";
+import { selectAvatarUri, selectUsername, useSessionStore } from "@/stores/session-store";
 import type { FoodRole } from "@/types/food";
 
 const DEFAULT_ROLE_OPTIONS = [
@@ -28,19 +30,19 @@ const DEFAULT_ROLE_OPTIONS = [
 
 const RADIUS_CHIPS = RADIUS_OPTIONS_KM.map((km) => ({ value: km, label: `${km} km` }));
 
-export default function ProfileScreen() {
+const ProfileScreen = () => {
 	const router = useRouter();
-	const {
-		isAuthenticated,
-		username,
-		avatarUri,
-		role,
-		preferences,
-		logout,
-		setAvatarUri,
-		updatePreferences,
-		showNotice,
-	} = useAppState();
+	const isAuthenticated = useSessionStore((s) => s.session !== null);
+	const username = useSessionStore(selectUsername);
+	const avatarUri = useSessionStore(selectAvatarUri);
+	const role = useSessionStore((s) => s.role);
+	const logout = useSessionStore((s) => s.logout);
+	const setAvatarUri = useSessionStore((s) => s.setAvatarUri);
+	const defaultRole = usePreferencesStore((s) => s.defaultRole);
+	const notificationsEnabled = usePreferencesStore((s) => s.notificationsEnabled);
+	const devPerfMonitorEnabled = usePreferencesStore((s) => s.devPerfMonitorEnabled);
+	const updatePreferences = usePreferencesStore((s) => s.updatePreferences);
+	const showNotice = useNoticeStore((s) => s.showNotice);
 
 	const { stats, isBusy, radiusKm, setRadiusKm, refresh, resetDemoListings } =
 		useListings();
@@ -66,26 +68,24 @@ export default function ProfileScreen() {
 		});
 
 		if (!result.canceled && result.assets[0]?.uri) {
-			await setAvatarUri(result.assets[0].uri);
+			setAvatarUri(result.assets[0].uri);
 			showNotice("success", "Profile picture updated.");
 		}
 	};
 
-	const handleRemovePhoto = async () => {
-		await setAvatarUri(null);
+	const handleRemovePhoto = () => {
+		setAvatarUri(null);
 		showNotice("info", "Profile picture removed.");
 	};
 
-	const handleDefaultRole = async (
-		next: (typeof DEFAULT_ROLE_OPTIONS)[number]["value"],
-	) => {
+	const handleDefaultRole = (next: (typeof DEFAULT_ROLE_OPTIONS)[number]["value"]) => {
 		const nextRole: FoodRole = next === "none" ? null : next;
-		await updatePreferences({ defaultRole: nextRole });
+		updatePreferences({ defaultRole: nextRole });
 		showNotice("info", "Default mode saved.");
 	};
 
-	const handleSignOut = async () => {
-		await logout();
+	const handleSignOut = () => {
+		logout();
 		router.replace("/" as Href);
 	};
 
@@ -125,7 +125,6 @@ export default function ProfileScreen() {
 		<Screen role={roleKey(role)}>
 			{header}
 
-			{/* Identity */}
 			<View className="items-center gap-3 pt-6 pb-4">
 				<Pressable
 					accessibilityRole="button"
@@ -160,7 +159,6 @@ export default function ProfileScreen() {
 				/>
 			</Card>
 
-			{/* Preferences */}
 			<Card className="gap-5">
 				<AppText variant="headline">Preferences</AppText>
 
@@ -170,7 +168,7 @@ export default function ProfileScreen() {
 					</AppText>
 					<SegmentedControl
 						options={DEFAULT_ROLE_OPTIONS}
-						value={preferences.defaultRole ?? "none"}
+						value={defaultRole ?? "none"}
 						onChange={handleDefaultRole}
 					/>
 				</View>
@@ -193,7 +191,7 @@ export default function ProfileScreen() {
 					icon="notifications-outline"
 					title="In-app notices"
 					subtitle="Short messages after actions"
-					value={preferences.notificationsEnabled}
+					value={notificationsEnabled}
 					onValueChange={(val) => updatePreferences({ notificationsEnabled: val })}
 				/>
 
@@ -202,13 +200,12 @@ export default function ProfileScreen() {
 						icon="speedometer-outline"
 						title="Map perf monitor"
 						subtitle="Dev only: shows WebView sync stats"
-						value={preferences.devPerfMonitorEnabled}
+						value={devPerfMonitorEnabled}
 						onValueChange={(val) => updatePreferences({ devPerfMonitorEnabled: val })}
 					/>
 				) : null}
 			</Card>
 
-			{/* Account */}
 			<Card className="gap-3">
 				<AppText variant="headline">Account</AppText>
 				<Button
@@ -228,4 +225,6 @@ export default function ProfileScreen() {
 			</Card>
 		</Screen>
 	);
-}
+};
+
+export default ProfileScreen;

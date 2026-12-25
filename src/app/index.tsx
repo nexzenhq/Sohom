@@ -3,18 +3,21 @@ import { Dashboard } from "@/components/home/dashboard";
 import { Hero } from "@/components/home/hero";
 import { HomeHeader } from "@/components/home/home-header";
 import { Screen } from "@/components/ui/Screen";
-import { useAppState } from "@/context/app-context";
 import { roleKey } from "@/lib/design-tokens";
+import { selectAvatarUri, useSessionStore } from "@/stores/session-store";
 
 /** Home screen: the auth form when signed out, the dashboard when signed in. */
-export default function HomeScreen() {
-	const { isHydrating, isAuthenticated, avatarUri, role } = useAppState();
+const HomeScreen = () => {
+	const hasHydrated = useSessionStore((s) => s.hasHydrated);
+	const isAuthenticated = useSessionStore((s) => s.session !== null);
+	const avatarUri = useSessionStore(selectAvatarUri);
+	const role = useSessionStore((s) => s.role);
 
 	return (
 		<Screen role={isAuthenticated ? roleKey(role) : "none"}>
 			<HomeHeader isAuthenticated={isAuthenticated} avatarUri={avatarUri} />
 
-			{isHydrating ? (
+			{!hasHydrated ? (
 				<AuthLoadingCard />
 			) : isAuthenticated ? (
 				<Dashboard />
@@ -31,4 +34,6 @@ export default function HomeScreen() {
 			)}
 		</Screen>
 	);
-}
+};
+
+export default HomeScreen;

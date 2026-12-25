@@ -11,14 +11,14 @@ const EARTH_RADIUS_KM = 6371;
 const DEFAULT_TTL_MS = 60 * 60 * 1000;
 const EXTEND_TTL_MS = 30 * 60 * 1000;
 
-function toRad(deg: number): number {
+const toRad = (deg: number): number => {
 	return (deg * Math.PI) / 180;
-}
+};
 
 /**
  * Computes great-circle distance in kilometers between two coordinates.
  */
-function haversineDistanceKm(a: GeoPoint, b: GeoPoint): number {
+const haversineDistanceKm = (a: GeoPoint, b: GeoPoint): number => {
 	const dLat = toRad(b.latitude - a.latitude);
 	const dLon = toRad(b.longitude - a.longitude);
 	const lat1 = toRad(a.latitude);
@@ -29,7 +29,7 @@ function haversineDistanceKm(a: GeoPoint, b: GeoPoint): number {
 		Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLon / 2) * Math.sin(dLon / 2);
 
 	return 2 * EARTH_RADIUS_KM * Math.atan2(Math.sqrt(h), Math.sqrt(1 - h));
-}
+};
 
 export interface CreateBroadcastInput {
 	title: string;
@@ -52,7 +52,7 @@ export interface ListingsRepository {
 	claimListing: (id: string, claimerName: string) => Promise<FoodListing | null>;
 }
 
-function buildSeedListings(origin: GeoPoint): FoodListing[] {
+const buildSeedListings = (origin: GeoPoint): FoodListing[] => {
 	const now = Date.now();
 	return [
 		{
@@ -88,16 +88,16 @@ function buildSeedListings(origin: GeoPoint): FoodListing[] {
 			claimedBy: [],
 		},
 	];
-}
+};
 
-function normalizeExpiry(listings: FoodListing[], now: number): FoodListing[] {
+const normalizeExpiry = (listings: FoodListing[], now: number): FoodListing[] => {
 	return listings.map((item) => {
 		if (item.status === "active" && item.expiresAt <= now) {
 			return { ...item, status: "expired" };
 		}
 		return item;
 	});
-}
+};
 
 class LocalListingsRepository implements ListingsRepository {
 	private async loadNormalized(seedOrigin?: GeoPoint): Promise<FoodListing[]> {

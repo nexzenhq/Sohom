@@ -18,13 +18,13 @@ interface QuickNearbyCardProps {
 }
 
 /** The closest active meals, with a radius picker. */
-export function QuickNearbyCard({
+export const QuickNearbyCard = ({
 	listings,
 	radiusKm,
 	isLocating,
 	onRadiusChange,
 	onOpenListing,
-}: QuickNearbyCardProps) {
+}: QuickNearbyCardProps) => {
 	return (
 		<Card className="gap-2.5 p-4">
 			<AppText variant="headline">Nearby meals</AppText>
@@ -60,4 +60,4 @@ export function QuickNearbyCard({
 			)}
 		</Card>
 	);
-}
+};

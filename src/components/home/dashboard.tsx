@@ -10,9 +10,9 @@ import { RoleTile } from "@/components/home/role-tiles";
 import { Card } from "@/components/ui/Card";
 import { SectionHeader } from "@/components/ui/SectionHeader";
 import { StatRow } from "@/components/ui/StatRow";
-import { useAppState } from "@/context/app-context";
 import { useListings } from "@/hooks/useListings";
 import { useLocationStore } from "@/stores/location-store";
+import { selectUsername, useSessionStore } from "@/stores/session-store";
 import type { FoodRole, Role } from "@/types/food";
 
 const HERO_LINE: Record<NonNullable<FoodRole> | "none", string> = {
@@ -22,9 +22,11 @@ const HERO_LINE: Record<NonNullable<FoodRole> | "none", string> = {
 };
 
 /** Signed-in home view. Wires listings, location and navigation into the presentational cards. */
-export function Dashboard() {
+export const Dashboard = () => {
 	const router = useRouter();
-	const { role, setRole, username } = useAppState();
+	const role = useSessionStore((s) => s.role);
+	const setRole = useSessionStore((s) => s.setRole);
+	const username = useSessionStore(selectUsername);
 	const isLocating = useLocationStore((s) => s.isLoading);
 	const {
 		listings,
@@ -60,8 +62,8 @@ export function Dashboard() {
 			params: listingId ? { mode, listingId } : { mode },
 		});
 
-	const handleSelectRole = async (selectedRole: Role) => {
-		await setRole(selectedRole);
+	const handleSelectRole = (selectedRole: Role) => {
+		setRole(selectedRole);
 		openMap(selectedRole);
 	};
 
@@ -123,4 +125,4 @@ export function Dashboard() {
 			<RecentActivityCard entries={recentActivity} />
 		</View>
 	);
-}
+};

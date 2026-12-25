@@ -23,7 +23,7 @@ const VARIANT_CLASSES = {
 } as const;
 
 /** Round icon-only button. */
-export function IconButton({
+export const IconButton = ({
 	icon,
 	accessibilityLabel,
 	onPress,
@@ -31,7 +31,7 @@ export function IconButton({
 	size = "default",
 	disabled,
 	className,
-}: IconButtonProps) {
+}: IconButtonProps) => {
 	const [containerClass, iconClass] = VARIANT_CLASSES[variant];
 	return (
 		<Pressable
@@ -51,4 +51,4 @@ export function IconButton({
 			<Icon name={icon} size={size === "large" ? 24 : 20} colorClassName={iconClass} />
 		</Pressable>
 	);
-}
+};

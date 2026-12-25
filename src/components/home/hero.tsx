@@ -8,14 +8,13 @@ export interface HeroProps {
 	lead: string;
 	/** Accent-colored part, e.g. the username. */
 	highlight: string;
-	/** Second headline line. */
 	line: string;
 	subtitle?: string;
 	className?: string;
 }
 
-/** Big greeting over the role glow ("Hello Ansh / May I help you?" in the reference). */
-export function Hero({ lead, highlight, line, subtitle, className }: HeroProps) {
+/** Big two-line greeting over the role glow. */
+export const Hero = ({ lead, highlight, line, subtitle, className }: HeroProps) => {
 	return (
 		<View className={cn("gap-2.5 pt-4 pb-3", className)}>
 			<AppText variant="display">
@@ -33,4 +32,4 @@ export function Hero({ lead, highlight, line, subtitle, className }: HeroProps) 
 			) : null}
 		</View>
 	);
-}
+};

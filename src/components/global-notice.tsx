@@ -2,11 +2,12 @@ import { View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Notice } from "@/components/ui/Notice";
-import { useAppState } from "@/context/app-context";
+import { useNoticeStore } from "@/stores/notice-store";
 
 /** App-wide toast, rendered once in the root layout above every screen. */
-export function GlobalNotice() {
-	const { notice, dismissNotice } = useAppState();
+export const GlobalNotice = () => {
+	const notice = useNoticeStore((s) => s.notice);
+	const dismissNotice = useNoticeStore((s) => s.dismissNotice);
 	const insets = useSafeAreaInsets();
 	if (!notice) return null;
 
@@ -19,4 +20,4 @@ export function GlobalNotice() {
 			<Notice notice={notice} onDismiss={dismissNotice} />
 		</View>
 	);
-}
+};

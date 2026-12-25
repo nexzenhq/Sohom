@@ -9,11 +9,11 @@ const OXLINT = resolve(import.meta.dir, "../../node_modules/.bin/oxlint");
  * Lints `source` as `filename` with only `sohom/<rule>` enabled and returns how many
  * times that rule reported. Runs the real oxlint CLI so the plugin loads as it does in CI.
  */
-export function countReports(
+export const countReports = (
 	rule: string,
 	source: string,
 	filename = "src/Component.tsx",
-) {
+) => {
 	const dir = mkdtempSync(join(tmpdir(), "oxlint-sohom-"));
 	try {
 		const file = join(dir, filename);
@@ -30,4 +30,4 @@ export function countReports(
 	} finally {
 		rmSync(dir, { recursive: true, force: true });
 	}
-}
+};

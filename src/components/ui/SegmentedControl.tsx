@@ -11,11 +11,11 @@ export interface SegmentedControlProps<T extends string> {
 }
 
 /** Equal-width toggle between a few options (e.g. Sign in / Create account). */
-export function SegmentedControl<T extends string>({
+export const SegmentedControl = <T extends string>({
 	options,
 	value,
 	onChange,
-}: SegmentedControlProps<T>) {
+}: SegmentedControlProps<T>) => {
 	return (
 		<View className="flex-row rounded-full bg-well p-1">
 			{options.map((option) => {
@@ -27,7 +27,7 @@ export function SegmentedControl<T extends string>({
 						accessibilityState={{ selected: active }}
 						onPress={() => onChange(option.value)}
 						className={cn(
-							"min-h-10 flex-1 items-center justify-center rounded-full",
+							"min-h-11 flex-1 items-center justify-center rounded-full",
 							active && "bg-raised",
 						)}
 					>
@@ -43,4 +43,4 @@ export function SegmentedControl<T extends string>({
 			})}
 		</View>
 	);
-}
+};

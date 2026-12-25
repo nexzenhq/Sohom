@@ -10,11 +10,13 @@ import { Card } from "@/components/ui/Card";
 import { ChipGroup } from "@/components/ui/Chip";
 import { IconButton } from "@/components/ui/IconButton";
 import { RoleScope } from "@/components/ui/Screen";
-import { useAppState } from "@/context/app-context";
 import { RADIUS_OPTIONS_KM, useListings } from "@/hooks/useListings";
 import { COLORS, ROLE_THEMES, roleKey } from "@/lib/design-tokens";
 import { cn } from "@/lib/cn";
 import { useLocationStore } from "@/stores/location-store";
+import { useNoticeStore } from "@/stores/notice-store";
+import { usePreferencesStore } from "@/stores/preferences-store";
+import { selectUsername, useSessionStore } from "@/stores/session-store";
 import { FoodListing } from "@/types/food";
 
 type WebViewHandle = {
@@ -38,7 +40,7 @@ const PIN_COLORS = {
 	paused: COLORS.paused,
 };
 
-function buildLeafletHtml(initialLat: number, initialLng: number) {
+const buildLeafletHtml = (initialLat: number, initialLng: number) => {
 	return `<!DOCTYPE html>
 <html>
 <head>
@@ -153,18 +155,21 @@ function buildLeafletHtml(initialLat: number, initialLng: number) {
   </script>
 </body>
 </html>`;
-}
+};
 
 export interface LiveMapViewProps {
 	initialListingId?: string;
 	initialMode?: string;
 }
 
-export function LiveMapView({ initialListingId, initialMode }: LiveMapViewProps) {
+export const LiveMapView = ({ initialListingId, initialMode }: LiveMapViewProps) => {
 	const router = useRouter();
 	const insets = useSafeAreaInsets();
 	const webViewRef = useRef<WebViewHandle | null>(null);
-	const { role, username, preferences, showNotice } = useAppState();
+	const role = useSessionStore((s) => s.role);
+	const username = useSessionStore(selectUsername);
+	const perfMonitorPref = usePreferencesStore((s) => s.devPerfMonitorEnabled);
+	const showNotice = useNoticeStore((s) => s.showNotice);
 	const activeRole =
 		initialMode === "looking" || initialMode === "serving" ? initialMode : role;
 	const location = useLocationStore();
@@ -185,9 +190,7 @@ export function LiveMapView({ initialListingId, initialMode }: LiveMapViewProps)
 	const [selectedListingId, setSelectedListingId] = useState<string | null>(
 		initialListingId ?? null,
 	);
-	const [showPerfMonitor, setShowPerfMonitor] = useState(
-		preferences.devPerfMonitorEnabled,
-	);
+	const [showPerfMonitor, setShowPerfMonitor] = useState(perfMonitorPref);
 	const [syncCount, setSyncCount] = useState(0);
 	const [lastSyncAt, setLastSyncAt] = useState<number | null>(null);
 
@@ -199,10 +202,10 @@ export function LiveMapView({ initialListingId, initialMode }: LiveMapViewProps)
 		if (initialListingId) setSelectedListingId(initialListingId);
 	}
 
-	const [prevPerfPref, setPrevPerfPref] = useState(preferences.devPerfMonitorEnabled);
-	if (preferences.devPerfMonitorEnabled !== prevPerfPref) {
-		setPrevPerfPref(preferences.devPerfMonitorEnabled);
-		setShowPerfMonitor(preferences.devPerfMonitorEnabled);
+	const [prevPerfPref, setPrevPerfPref] = useState(perfMonitorPref);
+	if (perfMonitorPref !== prevPerfPref) {
+		setPrevPerfPref(perfMonitorPref);
+		setShowPerfMonitor(perfMonitorPref);
 	}
 
 	const lastSyncMsRef = useRef(0);
@@ -283,7 +286,7 @@ export function LiveMapView({ initialListingId, initialMode }: LiveMapViewProps)
 		}
 	};
 
-	const recenterMap = () => {
+	const handleRecenter = () => {
 		if (!location.coords || !webReady) return;
 		webViewRef.current?.injectJavaScript(
 			`window.recenterMap && window.recenterMap(${location.coords.latitude}, ${location.coords.longitude}); true;`,
@@ -366,7 +369,7 @@ export function LiveMapView({ initialListingId, initialMode }: LiveMapViewProps)
 					</View>
 
 					{location.coords ? (
-						<View className="flex-row items-center gap-2 self-start rounded-full border border-border bg-card py-1.5 pr-4 pl-1.5">
+						<View className="flex-row items-center gap-2 self-start rounded-full border border-border bg-card pr-4 pl-1.5">
 							<ChipGroup options={RADIUS_CHIPS} value={radiusKm} onChange={setRadiusKm} />
 							<AppText variant="caption" tone="muted">
 								{listings.length} nearby
@@ -418,7 +421,7 @@ export function LiveMapView({ initialListingId, initialMode }: LiveMapViewProps)
 						accessibilityLabel="Center on my location"
 						variant="card"
 						size="large"
-						onPress={recenterMap}
+						onPress={handleRecenter}
 						className="self-end"
 					/>
 
@@ -536,4 +539,4 @@ export function LiveMapView({ initialListingId, initialMode }: LiveMapViewProps)
 			</View>
 		</RoleScope>
 	);
-}
+};

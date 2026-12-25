@@ -18,7 +18,7 @@ export interface NoticeProps {
 }
 
 /** Toast-style status message with a dismiss button. */
-export function Notice({ notice, onDismiss }: NoticeProps) {
+export const Notice = ({ notice, onDismiss }: NoticeProps) => {
 	const level = LEVELS[notice.level];
 	return (
 		<View
@@ -40,4 +40,4 @@ export function Notice({ notice, onDismiss }: NoticeProps) {
 			</Pressable>
 		</View>
 	);
-}
+};

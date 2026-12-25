@@ -8,7 +8,7 @@ export interface Stat {
 }
 
 /** Row of big numbers with small labels, split by hairlines. */
-export function StatRow({ stats }: { stats: readonly Stat[] }) {
+export const StatRow = ({ stats }: { stats: readonly Stat[] }) => {
 	return (
 		<View className="flex-row">
 			{stats.map((stat, index) => (
@@ -26,4 +26,4 @@ export function StatRow({ stats }: { stats: readonly Stat[] }) {
 			))}
 		</View>
 	);
-}
+};

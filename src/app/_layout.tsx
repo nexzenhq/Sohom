@@ -16,7 +16,6 @@ import { useEffect } from "react";
 import { AnimatedSplashOverlay } from "@/components/animated-icon";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { GlobalNotice } from "@/components/global-notice";
-import { AppProvider } from "@/context/app-context";
 import { COLORS } from "@/lib/design-tokens";
 import { queryClient } from "@/lib/query-client";
 import { startLocationTracking } from "@/stores/location-store";
@@ -29,7 +28,7 @@ const navigationTheme = {
 	colors: { ...DarkTheme.colors, background: COLORS.screen, card: COLORS.card },
 };
 
-export default function RootLayout() {
+const RootLayout = () => {
 	// The native splash stays up until Inter is ready (AnimatedSplashOverlay hides it).
 	const [fontsLoaded, fontError] = useFonts({
 		Inter_400Regular,
@@ -50,17 +49,17 @@ export default function RootLayout() {
 			<StatusBar style="light" />
 			<ErrorBoundary>
 				<QueryClientProvider client={queryClient}>
-					<AppProvider>
-						<AnimatedSplashOverlay />
-						<Stack screenOptions={{ headerShown: false }}>
-							<Stack.Screen name="index" />
-							<Stack.Screen name="profile" />
-							<Stack.Screen name="explore" />
-						</Stack>
-						<GlobalNotice />
-					</AppProvider>
+					<AnimatedSplashOverlay />
+					<Stack screenOptions={{ headerShown: false }}>
+						<Stack.Screen name="index" />
+						<Stack.Screen name="profile" />
+						<Stack.Screen name="explore" />
+					</Stack>
+					<GlobalNotice />
 				</QueryClientProvider>
 			</ErrorBoundary>
 		</ThemeProvider>
 	);
-}
+};
+
+export default RootLayout;

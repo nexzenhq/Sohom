@@ -11,7 +11,7 @@ interface HomeHeaderProps {
 }
 
 /** Brand mark on the left, profile avatar on the right when signed in. */
-export function HomeHeader({ isAuthenticated, avatarUri }: HomeHeaderProps) {
+export const HomeHeader = ({ isAuthenticated, avatarUri }: HomeHeaderProps) => {
 	const router = useRouter();
 
 	return (
@@ -33,4 +33,4 @@ export function HomeHeader({ isAuthenticated, avatarUri }: HomeHeaderProps) {
 			) : null}
 		</View>
 	);
-}
+};

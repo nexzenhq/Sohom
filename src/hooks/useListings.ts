@@ -7,10 +7,11 @@ import {
 } from "@tanstack/react-query";
 import { useCallback } from "react";
 
-import { useAppState } from "@/context/app-context";
 import { CreateBroadcastInput, listingsRepository } from "@/services/listings";
 import { useLocationStore } from "@/stores/location-store";
+import { useNoticeStore } from "@/stores/notice-store";
 import { useRadiusStore } from "@/stores/radius-store";
+import { selectUsername, useSessionStore } from "@/stores/session-store";
 import { ActivityEntry, FoodListing, GeoPoint, UserStats } from "@/types/food";
 
 export { RADIUS_OPTIONS_KM } from "@/stores/radius-store";
@@ -28,12 +29,12 @@ const EMPTY_ACTIVITY: ActivityEntry[] = [];
  * Rounds to 3 decimals (~110 m) so the nearby query key only changes when the
  * user actually moves, not on every GPS tick.
  */
-function roundOrigin({ latitude, longitude }: GeoPoint): GeoPoint {
+const roundOrigin = ({ latitude, longitude }: GeoPoint): GeoPoint => {
 	return {
 		latitude: Math.round(latitude * 1000) / 1000,
 		longitude: Math.round(longitude * 1000) / 1000,
 	};
-}
+};
 
 /** Query keys. Everything sits under `listingKeys.all` so one invalidation refreshes it all. */
 const listingKeys = {
@@ -50,9 +51,10 @@ const listingKeys = {
  * Nearby listings, the user's broadcast, stats, activity and listing mutations.
  * Backed by one shared TanStack Query cache, so every screen sees the same data.
  */
-export function useListings() {
+export const useListings = () => {
 	const queryClient = useQueryClient();
-	const { username, showNotice } = useAppState();
+	const username = useSessionStore(selectUsername);
+	const showNotice = useNoticeStore((s) => s.showNotice);
 	const coords = useLocationStore((s) => s.coords);
 	const radiusKm = useRadiusStore((s) => s.radiusKm);
 	const setRadiusKm = useRadiusStore((s) => s.setRadiusKm);
@@ -159,4 +161,4 @@ export function useListings() {
 			claimMutation.mutateAsync({ id, claimerName }),
 		resetDemoListings: () => resetMutation.mutateAsync(),
 	};
-}
+};

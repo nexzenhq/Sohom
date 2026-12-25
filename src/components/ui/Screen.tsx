@@ -8,16 +8,16 @@ import { COLORS, ROLE_THEMES, type RoleKey } from "@/lib/design-tokens";
 import { LinearGradient } from "./styled";
 
 /** Sets `--color-accent` for everything inside to the role's color. */
-export function RoleScope({ role, children }: { role: RoleKey; children: ReactNode }) {
+export const RoleScope = ({ role, children }: { role: RoleKey; children: ReactNode }) => {
 	return (
 		<ScopedVariables variables={{ "--color-accent": ROLE_THEMES[role].accent }}>
 			{children}
 		</ScopedVariables>
 	);
-}
+};
 
-/** The role-colored glow that fades into the dark screen, like the reference's hero. */
-export function RoleGlow({ role }: { role: RoleKey }) {
+/** The role-colored glow that fades into the dark screen. */
+export const RoleGlow = ({ role }: { role: RoleKey }) => {
 	const [top, middle] = ROLE_THEMES[role].glow;
 	return (
 		<LinearGradient
@@ -27,7 +27,7 @@ export function RoleGlow({ role }: { role: RoleKey }) {
 			className="absolute inset-x-0 top-0 h-[520px]"
 		/>
 	);
-}
+};
 
 export interface ScreenProps {
 	role: RoleKey;
@@ -38,7 +38,7 @@ export interface ScreenProps {
  * Standard screen shell: role accent + glow, safe area, keyboard avoidance and a scroll view.
  * Children are stacked with a consistent gap.
  */
-export function Screen({ role, children }: ScreenProps) {
+export const Screen = ({ role, children }: ScreenProps) => {
 	const insets = useSafeAreaInsets();
 	return (
 		<RoleScope role={role}>
@@ -63,4 +63,4 @@ export function Screen({ role, children }: ScreenProps) {
 			</View>
 		</RoleScope>
 	);
-}
+};
