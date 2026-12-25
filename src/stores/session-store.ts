@@ -7,13 +7,15 @@ import { usePreferencesStore } from "@/stores/preferences-store";
 import type { AuthError, AuthSession, FoodRole } from "@/types/food";
 
 /**
- * Demo admin login, read from `.env` (see `.env.example`).
- * Admin login is disabled when either value is unset.
- * EXPO_PUBLIC_ values are inlined into the JS bundle, so treat them as public.
+ * Demo admin login, read from `.env` (see `.env.example`). Dev builds only.
+ * EXPO_PUBLIC_ values are inlined into the JS bundle as plain text, so the
+ * `__DEV__` gate is what keeps them out: production builds minify this branch away.
+ * Admin login is also disabled when either value is unset.
  */
-const ADMIN_USERNAME =
-	process.env.EXPO_PUBLIC_ADMIN_USERNAME?.trim().toLowerCase() || null;
-const ADMIN_PASSWORD = process.env.EXPO_PUBLIC_ADMIN_PASSWORD || null;
+const ADMIN_USERNAME = __DEV__
+	? process.env.EXPO_PUBLIC_ADMIN_USERNAME?.trim().toLowerCase() || null
+	: null;
+const ADMIN_PASSWORD = __DEV__ ? process.env.EXPO_PUBLIC_ADMIN_PASSWORD || null : null;
 
 type AuthResult = { ok: true } | { ok: false; error: AuthError };
 
