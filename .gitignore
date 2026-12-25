@@ -52,3 +52,6 @@ example
 
 # screenshots from `bun run screenshots`
 .shots/
+
+# reference repos cloned for agents (see AGENTS.md)
+.ref/
