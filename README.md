@@ -1,6 +1,6 @@
 # Sohom
 
-**Sohom** ("I am That") is an Android-first, low-bandwidth social enterprise platform built for dignity-first food surplus rescue and intentional donations in Bangladesh.
+**Sohom** is an Android-first, low-bandwidth social enterprise platform built for dignity-first food surplus rescue and intentional donations in Bangladesh.
 
 Instead of charity spectacles, Sohom uses a fast, privacy-safe map to help restaurants, venues, NGOs, and volunteers coordinate surplus food pickups quickly on 3G/4G connections.
 
