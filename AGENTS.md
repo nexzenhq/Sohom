@@ -53,11 +53,12 @@ Expo ships breaking changes every SDK release. Before writing code that touches 
 
 ## Where code lives
 
-- `src/app/` holds Expo Router screens only (`index`, `profile`, `explore`); `_layout.tsx` wires fonts, providers and the global notice. Keep non-route code out of it.
+- `src/app/` holds Expo Router screens only (`index`, `profile`, `explore`, `broadcast`); `_layout.tsx` wires fonts, providers and the global notice. Keep non-route code out of it. `broadcast` is the one form for posting a meal (no params) or editing yours (`?id=`).
 - `src/components/ui/` is the base UI kit (t3code pattern): `AppText`, `Button`, `Card`, `Screen`, `TextField` and friends. `styled.ts` wraps third-party components with `withUniwind`.
-- `src/components/home/` holds the home screen pieces; `live-map.tsx` is the Leaflet map in a WebView (`live-map.web.tsx` is the web fallback).
-- `src/stores/` holds Zustand stores: `session` (auth, role, avatars), `preferences`, `notice`, `location` and `radius`. `src/hooks/useListings.ts` wraps listings in TanStack Query.
-- `src/services/listings.ts` defines the `ListingsRepository` interface with a local AsyncStorage mock; swap in a real backend behind the same interface. `src/services/storage.ts` holds the mock's listings and accounts.
+- `src/components/home/` holds the home screen pieces; `live-map.tsx` is the Leaflet map in a WebView (`live-map.web.tsx` is the web fallback). `broadcast-actions.tsx` (pause / extend / edit / renew) and `broadcast-form.tsx` are shared by home and map.
+- `src/i18n/` holds all UI copy: `en.ts` defines the shape, `bn.ts` must match it (typecheck fails otherwise). Read it with `useStrings()`, or `getStrings()` outside React. Never hardcode user-facing text; add both languages together.
+- `src/stores/` holds Zustand stores: `session` (auth, role, avatars), `preferences`, `notice`, `location` and `radius`. `src/hooks/useListings.ts` wraps listings in TanStack Query; actions expose `pending.<action>` so each button only blocks itself.
+- `src/services/listings.ts` defines the `ListingsRepository` interface with a local AsyncStorage mock; swap in a real backend behind the same interface. The mock runs storage tasks one at a time (`serial`) because AsyncStorage has no transactions. `src/services/storage.ts` holds the mock's listings and accounts.
 - `oxlint-plugin-sohom/` holds project lint rules, each with a test. `scripts/` holds Bun tooling.
 
 ## Taste

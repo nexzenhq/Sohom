@@ -9,11 +9,11 @@ import { IconButton } from "@/components/ui/IconButton";
 import { Screen } from "@/components/ui/Screen";
 import { useListings } from "@/hooks/useListings";
 import { useStrings } from "@/i18n";
-import { isLive } from "@/services/listings";
+import { type BroadcastDetails, isLive } from "@/services/listings";
 import { useLocationStore } from "@/stores/location-store";
 import { selectUsername, useSessionStore } from "@/stores/session-store";
 
-const NEW_BROADCAST = { title: "", description: "", servings: 5 };
+const NEW_BROADCAST: BroadcastDetails = { title: "", description: "", servings: 5 };
 
 /** Post a new meal, or edit your live one with `?id=`. Leaves with back on save or cancel. */
 const BroadcastScreen = () => {
@@ -60,7 +60,7 @@ const BroadcastScreen = () => {
 		);
 	}
 
-	const handleSubmit = (details: typeof NEW_BROADCAST) => {
+	const handleSubmit = (details: BroadcastDetails) => {
 		if (editing) {
 			updateBroadcast(editing.id, details, () => router.back());
 			return;

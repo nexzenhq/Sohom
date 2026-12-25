@@ -169,7 +169,8 @@ const updateListing = (
 		return updated;
 	});
 
-const localListingsRepository: ListingsRepository = {
+/** Local AsyncStorage mock. Swap in a real backend behind the same interface. */
+export const listingsRepository: ListingsRepository = {
 	listNearby: (origin, radiusKm) =>
 		serial(async () => {
 			const all = await loadListings(origin);
@@ -340,5 +341,3 @@ const localListingsRepository: ListingsRepository = {
 			null,
 		),
 };
-
-export const listingsRepository = localListingsRepository;

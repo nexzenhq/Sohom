@@ -26,16 +26,23 @@ npm-debug.*
 yarn-debug.*
 yarn-error.*
 
-# macOS
+# OS / editor junk
 .DS_Store
+Thumbs.db
+.idea/
+*.log
+
+# Signing keys and certificates
 *.pem
+*.keystore
 
 # local env files
 .env
 .env.*
 !.env.example
 
-# Firebase / Cloud service credentials & temp exports
+# Firebase / Cloud / EAS credentials & temp exports
+credentials.json
 google-services.json
 GoogleService-Info.plist
 *service-account*.json
@@ -44,7 +51,13 @@ GoogleService-Info.plist
 # typescript
 *.tsbuildinfo
 
-example
+# local build outputs
+*.apk
+*.aab
+*.ipa
+
+# personal agent settings
+.claude/settings.local.json
 
 # generated native folders
 /ios
