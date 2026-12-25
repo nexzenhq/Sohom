@@ -99,22 +99,25 @@ export const Dashboard = () => {
 				</View>
 			</View>
 
-			<Card className="px-4 py-3.5">
-				<StatRow
-					stats={[
-						{ label: t.home.mealsNearby, value: t.num(nearbyMealCount) },
-						{
-							label: t.home.youreSharing,
-							value: t.num(
-								currentBroadcast && isLive(currentBroadcast)
-									? currentBroadcast.remainingServings
-									: 0,
-							),
-						},
-						{ label: t.home.claimed, value: t.num(stats.servingsClaimed) },
-					]}
-				/>
-			</Card>
+			{/* Sharing stats and your broadcast belong to serving mode only. */}
+			{role === "serving" ? (
+				<Card className="px-4 py-3.5">
+					<StatRow
+						stats={[
+							{ label: t.home.mealsNearby, value: t.num(nearbyMealCount) },
+							{
+								label: t.home.youreSharing,
+								value: t.num(
+									currentBroadcast && isLive(currentBroadcast)
+										? currentBroadcast.remainingServings
+										: 0,
+								),
+							},
+							{ label: t.home.claimed, value: t.num(stats.servingsClaimed) },
+						]}
+					/>
+				</Card>
+			) : null}
 
 			{myClaims.length > 0 && username ? (
 				<MyPickupsCard
@@ -125,7 +128,7 @@ export const Dashboard = () => {
 				/>
 			) : null}
 
-			{role === "serving" || currentBroadcast ? (
+			{role === "serving" ? (
 				<ActiveBroadcastCard
 					broadcast={currentBroadcast}
 					pending={pending}
