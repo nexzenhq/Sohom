@@ -1,9 +1,10 @@
-import { useRouter } from "expo-router";
+import { type Href, useRouter } from "expo-router";
 import { Pressable, View } from "react-native";
 
 import { AppText } from "@/components/ui/AppText";
 import { Avatar } from "@/components/ui/Avatar";
 import { Button } from "@/components/ui/Button";
+import { IconButton } from "@/components/ui/IconButton";
 import { Image } from "@/components/ui/styled";
 import { useStrings } from "@/i18n";
 import { usePreferencesStore } from "@/stores/preferences-store";
@@ -13,7 +14,7 @@ interface HomeHeaderProps {
 	avatarUri: string | null;
 }
 
-/** Brand mark on the left; language switch and (when signed in) profile avatar on the right. */
+/** Brand mark on the left; language switch, profile avatar (signed in) and menu on the right. */
 export const HomeHeader = ({ isAuthenticated, avatarUri }: HomeHeaderProps) => {
 	const router = useRouter();
 	const t = useStrings();
@@ -54,6 +55,12 @@ export const HomeHeader = ({ isAuthenticated, avatarUri }: HomeHeaderProps) => {
 						<Avatar uri={avatarUri} />
 					</Pressable>
 				) : null}
+				<IconButton
+					icon="menu"
+					accessibilityLabel={t.menu.open}
+					variant="card"
+					onPress={() => router.push("/menu" as Href)}
+				/>
 			</View>
 		</View>
 	);

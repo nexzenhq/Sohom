@@ -279,6 +279,35 @@ export const en = {
 		],
 	},
 
+	menu: {
+		title: "Sohom menu",
+		open: "Open menu",
+		home: "Home",
+		profile: "Profile & settings",
+		safety: "Food safety tips",
+		support: "Customer service",
+		contacts: "Emergency & helpful contacts",
+		report: "Report a problem",
+		contactUs: "Contact Sohom",
+		signOut: "Sign out",
+		about:
+			"Sohom connects people who have extra meals with neighbors who need them. Placeholder description.",
+		version: (v: string) => `Version ${v}`,
+		comingSoon: "This contact isn't set up yet.",
+		reportSubject: "Sohom: report a problem",
+	},
+
+	contacts: {
+		title: "Emergency & helpful contacts",
+		hint: "Tap a number to call. Local numbers are placeholders for now.",
+		emergency: "National emergency (police, fire, ambulance)",
+		hospital: "Nearest hospital",
+		police: "Local police station",
+		fire: "Fire service station",
+		ngo: "Food support NGO",
+		call: (name: string) => `Call ${name}`,
+	},
+
 	error: {
 		title: "Something went wrong",
 		fallback: "An unexpected error occurred.",

@@ -60,6 +60,14 @@ const RootLayout = () => {
 						<Stack.Screen name="broadcast" />
 						<Stack.Screen name="welcome" />
 						<Stack.Screen name="safety" />
+						<Stack.Screen name="contacts" />
+						<Stack.Screen
+							name="menu"
+							options={{
+								presentation: "transparentModal",
+								animation: "slide_from_right",
+							}}
+						/>
 					</Stack>
 					<GlobalNotice />
 				</QueryClientProvider>

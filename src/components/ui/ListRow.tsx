@@ -13,6 +13,8 @@ export interface ListRowProps {
 	/** Right-side slot. Defaults to a chevron when the row is pressable. */
 	trailing?: ReactNode;
 	onPress?: () => void;
+	/** Defaults to the title. */
+	accessibilityLabel?: string;
 	className?: string;
 }
 
@@ -23,6 +25,7 @@ export const ListRow = ({
 	icon,
 	trailing,
 	onPress,
+	accessibilityLabel,
 	className,
 }: ListRowProps) => {
 	const content = (
@@ -54,6 +57,7 @@ export const ListRow = ({
 	return (
 		<Pressable
 			accessibilityRole="button"
+			accessibilityLabel={accessibilityLabel}
 			onPress={onPress}
 			className={cn(classes, "active:opacity-70")}
 		>
