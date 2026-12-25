@@ -27,10 +27,8 @@ export const AnimatedSplashOverlay = () => {
 	if (!visible) return null;
 
 	const image = (
-		<Image
-			className="h-[71px] w-[76px]"
-			source={require("@/assets/images/expo-logo.png")}
-		/>
+		// Same image and size as the native splash (app.json: expo-splash-screen imageWidth).
+		<Image className="size-24" source={require("@/assets/images/splash-icon.png")} />
 	);
 
 	return animate ? (
