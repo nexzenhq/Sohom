@@ -4,7 +4,7 @@ import { Pressable, View } from "react-native";
 import { AppText } from "@/components/ui/AppText";
 import { Avatar } from "@/components/ui/Avatar";
 import { Button } from "@/components/ui/Button";
-import { Icon } from "@/components/ui/styled";
+import { Image } from "@/components/ui/styled";
 import { useStrings } from "@/i18n";
 import { usePreferencesStore } from "@/stores/preferences-store";
 
@@ -26,7 +26,12 @@ export const HomeHeader = ({ isAuthenticated, avatarUri }: HomeHeaderProps) => {
 	return (
 		<View className="min-h-11 flex-row items-center justify-between">
 			<View className="flex-row items-center gap-2">
-				<Icon name="restaurant" size={22} colorClassName="accent-foreground" />
+				{/* Same file as the splash, so the logo costs no extra bundle size. */}
+				<Image
+					className="size-8"
+					source={require("@/assets/images/splash-icon.png")}
+					accessible={false}
+				/>
 				<AppText variant="headline">Sohom</AppText>
 			</View>
 			<View className="flex-row items-center gap-2">
