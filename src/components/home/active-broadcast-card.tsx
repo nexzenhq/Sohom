@@ -1,5 +1,6 @@
 import { View } from "react-native";
 
+import { BroadcastActions } from "@/components/broadcast-actions";
 import { AppText } from "@/components/ui/AppText";
 import { Badge, type BadgeTone } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
@@ -18,15 +19,17 @@ interface ActiveBroadcastCardProps {
 	isBusy: boolean;
 	onTogglePause: (broadcast: FoodListing) => void;
 	onExtend: (broadcast: FoodListing) => void;
+	onRenew: (broadcast: FoodListing) => void;
 	onStart: () => void;
 }
 
-/** The server's live broadcast with pause / extend actions, or a start prompt. */
+/** The server's current broadcast with pause / extend / renew actions, or a start prompt. */
 export const ActiveBroadcastCard = ({
 	broadcast,
 	isBusy,
 	onTogglePause,
 	onExtend,
+	onRenew,
 	onStart,
 }: ActiveBroadcastCardProps) => {
 	if (!broadcast) {
@@ -68,22 +71,15 @@ export const ActiveBroadcastCard = ({
 				</AppText>
 			</View>
 
-			<View className="flex-row flex-wrap gap-2">
-				<Button
-					size="compact"
-					icon={broadcast.status === "paused" ? "play" : "pause"}
-					label={broadcast.status === "paused" ? "Resume" : "Pause"}
-					disabled={isBusy}
-					onPress={() => onTogglePause(broadcast)}
-				/>
-				<Button
-					size="compact"
-					icon="time-outline"
-					label="+30 min"
-					disabled={isBusy}
-					onPress={() => onExtend(broadcast)}
-				/>
-			</View>
+			<BroadcastActions
+				compact
+				broadcast={broadcast}
+				isBusy={isBusy}
+				onTogglePause={() => onTogglePause(broadcast)}
+				onExtend={() => onExtend(broadcast)}
+				onRenew={() => onRenew(broadcast)}
+				onStartNew={onStart}
+			/>
 		</Card>
 	);
 };

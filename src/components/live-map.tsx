@@ -4,6 +4,7 @@ import { ActivityIndicator, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { WebView, WebViewMessageEvent, WebViewProps } from "react-native-webview";
 
+import { BroadcastActions } from "@/components/broadcast-actions";
 import { AppText } from "@/components/ui/AppText";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
@@ -176,12 +177,13 @@ export const LiveMapView = ({ initialListingId, initialMode }: LiveMapViewProps)
 
 	const {
 		listings,
-		activeBroadcast,
+		currentBroadcast,
 		radiusKm,
 		isBusy,
 		setRadiusKm,
 		createBroadcast,
 		extendBroadcast,
+		renewBroadcast,
 		togglePauseBroadcast,
 		claimListing,
 	} = useListings();
@@ -451,27 +453,19 @@ export const LiveMapView = ({ initialListingId, initialMode }: LiveMapViewProps)
 							) : null}
 
 							{selectedListing.serverName === username ? (
-								<View className="flex-row gap-2">
-									<Button
-										className="flex-1"
-										icon={selectedListing.status === "paused" ? "play" : "pause"}
-										label={selectedListing.status === "paused" ? "Resume" : "Pause"}
-										disabled={isBusy}
-										onPress={() =>
-											togglePauseBroadcast(
-												selectedListing.id,
-												selectedListing.status !== "paused",
-											)
-										}
-									/>
-									<Button
-										className="flex-1"
-										icon="time-outline"
-										label="+30 min"
-										disabled={isBusy}
-										onPress={() => extendBroadcast(selectedListing.id)}
-									/>
-								</View>
+								<BroadcastActions
+									broadcast={selectedListing}
+									isBusy={isBusy}
+									onTogglePause={() =>
+										togglePauseBroadcast(
+											selectedListing.id,
+											selectedListing.status !== "paused",
+										)
+									}
+									onExtend={() => extendBroadcast(selectedListing.id)}
+									onRenew={() => renewBroadcast(selectedListing.id)}
+									onStartNew={handleQuickBroadcast}
+								/>
 							) : (
 								<Button
 									fullWidth
@@ -493,36 +487,28 @@ export const LiveMapView = ({ initialListingId, initialMode }: LiveMapViewProps)
 						<Card className="gap-4">
 							<View className="gap-1">
 								<AppText variant="headline">
-									{activeBroadcast ? activeBroadcast.title : "Share a meal here"}
+									{currentBroadcast ? currentBroadcast.title : "Share a meal here"}
 								</AppText>
 								<AppText variant="caption" tone="muted">
-									{activeBroadcast
-										? `${activeBroadcast.remainingServings}/${activeBroadcast.servings} servings · ${activeBroadcast.status}`
+									{currentBroadcast
+										? `${currentBroadcast.remainingServings}/${currentBroadcast.servings} servings · ${currentBroadcast.status}`
 										: "Broadcast 5 servings at your live location."}
 								</AppText>
 							</View>
-							{activeBroadcast ? (
-								<View className="flex-row gap-2">
-									<Button
-										className="flex-1"
-										icon={activeBroadcast.status === "paused" ? "play" : "pause"}
-										label={activeBroadcast.status === "paused" ? "Resume" : "Pause"}
-										disabled={isBusy}
-										onPress={() =>
-											togglePauseBroadcast(
-												activeBroadcast.id,
-												activeBroadcast.status !== "paused",
-											)
-										}
-									/>
-									<Button
-										className="flex-1"
-										icon="time-outline"
-										label="+30 min"
-										disabled={isBusy}
-										onPress={() => extendBroadcast(activeBroadcast.id)}
-									/>
-								</View>
+							{currentBroadcast ? (
+								<BroadcastActions
+									broadcast={currentBroadcast}
+									isBusy={isBusy}
+									onTogglePause={() =>
+										togglePauseBroadcast(
+											currentBroadcast.id,
+											currentBroadcast.status !== "paused",
+										)
+									}
+									onExtend={() => extendBroadcast(currentBroadcast.id)}
+									onRenew={() => renewBroadcast(currentBroadcast.id)}
+									onStartNew={handleQuickBroadcast}
+								/>
 							) : (
 								<Button
 									fullWidth

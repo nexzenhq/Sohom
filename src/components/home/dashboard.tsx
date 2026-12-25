@@ -11,6 +11,7 @@ import { Card } from "@/components/ui/Card";
 import { SectionHeader } from "@/components/ui/SectionHeader";
 import { StatRow } from "@/components/ui/StatRow";
 import { useListings } from "@/hooks/useListings";
+import { isLive } from "@/services/listings";
 import { useLocationStore } from "@/stores/location-store";
 import { selectUsername, useSessionStore } from "@/stores/session-store";
 import type { FoodRole, Role } from "@/types/food";
@@ -30,7 +31,7 @@ export const Dashboard = () => {
 	const isLocating = useLocationStore((s) => s.isLoading);
 	const {
 		listings,
-		activeBroadcast,
+		currentBroadcast,
 		stats,
 		recentActivity,
 		radiusKm,
@@ -38,6 +39,7 @@ export const Dashboard = () => {
 		refresh,
 		setRadiusKm,
 		extendBroadcast,
+		renewBroadcast,
 		togglePauseBroadcast,
 	} = useListings();
 
@@ -98,18 +100,25 @@ export const Dashboard = () => {
 				<StatRow
 					stats={[
 						{ label: "Meals nearby", value: nearbyMealCount },
-						{ label: "You're sharing", value: activeBroadcast?.remainingServings ?? 0 },
+						{
+							label: "You're sharing",
+							value:
+								currentBroadcast && isLive(currentBroadcast)
+									? currentBroadcast.remainingServings
+									: 0,
+						},
 						{ label: "Claimed", value: stats.servingsClaimed },
 					]}
 				/>
 			</Card>
 
-			{role === "serving" || activeBroadcast ? (
+			{role === "serving" || currentBroadcast ? (
 				<ActiveBroadcastCard
-					broadcast={activeBroadcast}
+					broadcast={currentBroadcast}
 					isBusy={isBusy}
 					onTogglePause={(b) => togglePauseBroadcast(b.id, b.status !== "paused")}
 					onExtend={(b) => extendBroadcast(b.id)}
+					onRenew={(b) => renewBroadcast(b.id)}
 					onStart={() => openMap("serving")}
 				/>
 			) : (

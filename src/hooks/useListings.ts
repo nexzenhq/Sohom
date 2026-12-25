@@ -7,7 +7,7 @@ import {
 } from "@tanstack/react-query";
 import { useCallback } from "react";
 
-import { CreateBroadcastInput, listingsRepository } from "@/services/listings";
+import { CreateBroadcastInput, isLive, listingsRepository } from "@/services/listings";
 import { useLocationStore } from "@/stores/location-store";
 import { useNoticeStore } from "@/stores/notice-store";
 import { useRadiusStore } from "@/stores/radius-store";
@@ -36,13 +36,26 @@ const roundOrigin = ({ latitude, longitude }: GeoPoint): GeoPoint => {
 	};
 };
 
+// Refetch just after the expiry time, so the listing is already marked expired.
+const EXPIRY_BUFFER_MS = 1000;
+
+/**
+ * Ms until the soonest live listing expires, or false when none will.
+ * Used as `refetchInterval`, so stale pins drop on time without polling.
+ */
+const untilNextExpiry = (listings: FoodListing[]) => {
+	const soonest = Math.min(...listings.filter(isLive).map((item) => item.expiresAt));
+	if (!Number.isFinite(soonest)) return false;
+	return Math.max(soonest - Date.now(), 0) + EXPIRY_BUFFER_MS;
+};
+
 /** Query keys. Everything sits under `listingKeys.all` so one invalidation refreshes it all. */
 const listingKeys = {
 	all: ["listings"] as const,
 	nearby: (origin: GeoPoint | null, radiusKm: number) =>
 		[...listingKeys.all, "nearby", origin, radiusKm] as const,
-	activeBroadcast: (username: string | null) =>
-		[...listingKeys.all, "activeBroadcast", username] as const,
+	currentBroadcast: (username: string | null) =>
+		[...listingKeys.all, "currentBroadcast", username] as const,
 	stats: (username: string | null) => [...listingKeys.all, "stats", username] as const,
 	activity: () => [...listingKeys.all, "activity"] as const,
 };
@@ -66,13 +79,16 @@ export const useListings = () => {
 		queryFn: () => (origin ? listingsRepository.listNearby(origin, radiusKm) : []),
 		enabled: origin !== null,
 		placeholderData: keepPreviousData,
+		refetchInterval: (query) => untilNextExpiry(query.state.data ?? EMPTY_LISTINGS),
 	});
 
-	const activeBroadcastQuery = useQuery({
-		queryKey: listingKeys.activeBroadcast(username),
+	const currentBroadcastQuery = useQuery({
+		queryKey: listingKeys.currentBroadcast(username),
 		queryFn: () =>
-			username ? listingsRepository.getActiveBroadcastForUser(username) : null,
+			username ? listingsRepository.getCurrentBroadcastForUser(username) : null,
 		enabled: username !== null,
+		refetchInterval: (query) =>
+			query.state.data ? untilNextExpiry([query.state.data]) : false,
 	});
 
 	const statsQuery = useQuery({
@@ -113,6 +129,15 @@ export const useListings = () => {
 		},
 	});
 
+	const renewMutation = useMutation({
+		...mutationDefaults,
+		mutationFn: (id: string) => listingsRepository.renewBroadcast(id),
+		onSuccess: (updated) => {
+			if (updated) showNotice("success", "Broadcast renewed for 1 hour.");
+			else showNotice("warning", "Too late to renew. Share a fresh meal instead.");
+		},
+	});
+
 	const pauseMutation = useMutation({
 		...mutationDefaults,
 		mutationFn: ({ id, paused }: { id: string; paused: boolean }) =>
@@ -146,7 +171,7 @@ export const useListings = () => {
 
 	return {
 		listings: nearbyQuery.data ?? EMPTY_LISTINGS,
-		activeBroadcast: activeBroadcastQuery.data ?? null,
+		currentBroadcast: currentBroadcastQuery.data ?? null,
 		stats: statsQuery.data ?? EMPTY_STATS,
 		recentActivity: activityQuery.data ?? EMPTY_ACTIVITY,
 		radiusKm,
@@ -155,6 +180,7 @@ export const useListings = () => {
 		setRadiusKm,
 		createBroadcast: createMutation.mutateAsync,
 		extendBroadcast: extendMutation.mutateAsync,
+		renewBroadcast: renewMutation.mutateAsync,
 		togglePauseBroadcast: (id: string, paused: boolean) =>
 			pauseMutation.mutateAsync({ id, paused }),
 		claimListing: (id: string, claimerName: string) =>
