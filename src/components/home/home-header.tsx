@@ -3,26 +3,19 @@ import { Pressable, View } from "react-native";
 
 import { AppText } from "@/components/ui/AppText";
 import { Avatar } from "@/components/ui/Avatar";
-import { Button } from "@/components/ui/Button";
 import { IconButton } from "@/components/ui/IconButton";
 import { Image } from "@/components/ui/styled";
 import { useStrings } from "@/i18n";
-import { usePreferencesStore } from "@/stores/preferences-store";
 
 interface HomeHeaderProps {
 	isAuthenticated: boolean;
 	avatarUri: string | null;
 }
 
-/** Brand mark on the left; language switch, profile avatar (signed in) and menu on the right. */
+/** Brand mark on the left; profile avatar (signed in) and menu on the right. */
 export const HomeHeader = ({ isAuthenticated, avatarUri }: HomeHeaderProps) => {
 	const router = useRouter();
 	const t = useStrings();
-	const language = usePreferencesStore((s) => s.language);
-	const updatePreferences = usePreferencesStore((s) => s.updatePreferences);
-
-	const handleToggleLanguage = () =>
-		updatePreferences({ language: language === "en" ? "bn" : "en" });
 
 	return (
 		<View className="min-h-11 flex-row items-center justify-between">
@@ -36,14 +29,6 @@ export const HomeHeader = ({ isAuthenticated, avatarUri }: HomeHeaderProps) => {
 				<AppText variant="headline">Sohom</AppText>
 			</View>
 			<View className="flex-row items-center gap-2">
-				<Button
-					size="compact"
-					tone="ghost"
-					icon="language-outline"
-					label={t.language.switchTo}
-					accessibilityHint={t.language.switchHint}
-					onPress={handleToggleLanguage}
-				/>
 				{isAuthenticated ? (
 					<Pressable
 						accessibilityRole="button"

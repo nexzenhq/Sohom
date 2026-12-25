@@ -22,9 +22,6 @@ export const en = {
 
 	language: {
 		title: "Language",
-		/** Label of the header button, written in the language it switches to. */
-		switchTo: "বাংলা",
-		switchHint: "Switch the app to Bangla",
 	},
 
 	role: {

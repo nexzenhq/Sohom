@@ -26,8 +26,6 @@ export const bn: Strings = {
 
 	language: {
 		title: "ভাষা",
-		switchTo: "English",
-		switchHint: "অ্যাপটি ইংরেজিতে দেখুন",
 	},
 
 	role: {

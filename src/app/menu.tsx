@@ -5,13 +5,15 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AppText } from "@/components/ui/AppText";
 import { IconButton } from "@/components/ui/IconButton";
+import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { ListRow } from "@/components/ui/ListRow";
 import { RoleScope } from "@/components/ui/Screen";
 import { Image } from "@/components/ui/styled";
 import type { IconName } from "@/components/ui/styled";
 import { useDial } from "@/hooks/useDial";
-import { useStrings } from "@/i18n";
+import { LANGUAGE_OPTIONS, useStrings } from "@/i18n";
 import { SOHOM_CONTACT } from "@/lib/help-contacts";
+import { usePreferencesStore } from "@/stores/preferences-store";
 import { useSessionStore } from "@/stores/session-store";
 
 /**
@@ -25,6 +27,8 @@ const MenuScreen = () => {
 	const dial = useDial();
 	const isAuthenticated = useSessionStore((s) => s.session !== null);
 	const logout = useSessionStore((s) => s.logout);
+	const language = usePreferencesStore((s) => s.language);
+	const updatePreferences = usePreferencesStore((s) => s.updatePreferences);
 
 	// Replace the menu itself, so back from the next screen returns to where you were.
 	const go = (href: Href) => router.replace(href);
@@ -103,6 +107,14 @@ const MenuScreen = () => {
 							icon="close"
 							accessibilityLabel={t.common.close}
 							onPress={() => router.back()}
+						/>
+					</View>
+
+					<View className="px-5 pb-2">
+						<SegmentedControl
+							options={LANGUAGE_OPTIONS}
+							value={language}
+							onChange={(next) => updatePreferences({ language: next })}
 						/>
 					</View>
 
