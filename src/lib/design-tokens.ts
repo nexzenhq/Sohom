@@ -5,13 +5,13 @@ import type { FoodRole } from "@/types/food";
  * Keep in sync with the @theme block in src/global.css.
  */
 export const COLORS = {
-	screen: "#0c0c0f",
-	card: "#1b1b1f",
-	foreground: "#f4f4f6",
-	muted: "#a1a1aa",
-	subtle: "#6e6e76",
+	screen: "#090e0c",
+	card: "#131a17",
+	foreground: "#f1f7f4",
+	muted: "#9fb0a8",
+	subtle: "#66766f",
 	border: "#ffffff14",
-	paused: "#71717a",
+	paused: "#66766f",
 	/** Leaflet map pin drop shadow. */
 	pinShadow: "#00000073",
 } as const;
@@ -25,11 +25,14 @@ export interface RoleTheme {
 	glow: readonly [string, string];
 }
 
-/** Each role gets its own color so it's obvious which mode you're in. Labels live in `@/i18n`. */
+/**
+ * Each role gets its own color so it's obvious which mode you're in, all sampled from
+ * the logo gradient (green -> teal -> sky). Labels live in `@/i18n`.
+ */
 export const ROLE_THEMES: Record<RoleKey, RoleTheme> = {
-	none: { accent: "#b9a3ff", glow: ["#6b3fd4", "#2a1760"] },
-	looking: { accent: "#5eead4", glow: ["#0f8f7e", "#0a3a36"] },
-	serving: { accent: "#fdba74", glow: ["#d9682a", "#5a2410"] },
+	none: { accent: "#28dda5", glow: ["#12805f", "#08302a"] },
+	looking: { accent: "#67c6da", glow: ["#1f7f96", "#0a2e38"] },
+	serving: { accent: "#1be486", glow: ["#0f8f50", "#073620"] },
 };
 
 export const roleKey = (role: FoodRole): RoleKey => role ?? "none";

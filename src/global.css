@@ -7,25 +7,25 @@
  * JS-side copies (gradients, Leaflet, navigation theme) live in src/lib/design-tokens.ts.
  */
 @theme {
-	/* Surfaces */
-	--color-screen: #0c0c0f;
-	--color-card: #1b1b1f;
-	--color-raised: #26262b;
-	--color-well: #121215;
+	/* Surfaces: near-black with a slight green tint, from the logo gradient. */
+	--color-screen: #090e0c;
+	--color-card: #131a17;
+	--color-raised: #1c2521;
+	--color-well: #0d1311;
 	--color-border: #ffffff14;
 	--color-border-strong: #ffffff29;
 
 	/* Text */
-	--color-foreground: #f4f4f6;
-	--color-muted: #a1a1aa;
-	--color-subtle: #6e6e76;
+	--color-foreground: #f1f7f4;
+	--color-muted: #9fb0a8;
+	--color-subtle: #66766f;
 
 	/* Accent: overridden per role with <RoleScope>. Default must match ROLE_THEMES.none.accent */
-	--color-accent: #b9a3ff;
-	--color-accent-foreground: #0c0c0f;
+	--color-accent: #28dda5;
+	--color-accent-foreground: #06130e;
 
 	/* Status */
-	--color-success: #34d399;
+	--color-success: #4dc973;
 	--color-warning: #fbbf24;
 	--color-danger: #f87171;
 	--color-info: #60a5fa;
