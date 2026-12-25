@@ -101,6 +101,25 @@ export const en = {
 		pause: "Pause",
 		resume: "Resume",
 		extend: "+30 min",
+		edit: "Edit",
+	},
+
+	form: {
+		newTitle: "Share a meal",
+		editTitle: "Edit your meal",
+		title: "What are you sharing?",
+		titlePlaceholder: "e.g. Rice and curry",
+		details: "Details (optional)",
+		detailsPlaceholder: "Pickup notes, allergens, packaging",
+		servings: "Servings",
+		fewer: "Fewer servings",
+		more: "More servings",
+		alreadyClaimed: (n: number) => `${n} already claimed`,
+		post: "Post meal",
+		save: "Save changes",
+		cancel: "Cancel",
+		needGps: "Waiting for your live location...",
+		notFound: "This broadcast is no longer live.",
 	},
 
 	nearby: {
@@ -115,6 +134,7 @@ export const en = {
 		fallbackTitle: "Food drop",
 		entry: {
 			create: (title: string) => `Broadcasted: ${title}`,
+			edit: (title: string) => `Edited: ${title}`,
 			extend: (title: string) => `Extended +30m: ${title}`,
 			renew: (title: string) => `Renewed for 1 hr: ${title}`,
 			pause: (title: string) => `Paused: ${title}`,
@@ -125,6 +145,9 @@ export const en = {
 
 	notice: {
 		broadcastLive: (title: string) => `Broadcast live: ${title}`,
+		edited: "Broadcast updated.",
+		actionFailed: "Something went wrong. Please try again.",
+		expiredNow: "Broadcast expired (dev).",
 		extended: "Broadcast extended by 30 minutes.",
 		renewed: "Broadcast renewed for 1 hour.",
 		tooLateToRenew: "Too late to renew. Share a fresh meal instead.",
@@ -133,7 +156,6 @@ export const en = {
 		claimed: (left: number) => `Claimed 1 serving (${left} left).`,
 		unavailable: "Listing is no longer available.",
 		demoReset: "Cached data cleared and demo listings reset.",
-		waitingForGps: "Waiting for live GPS before broadcasting.",
 		photoAccess: "Allow photo access to set a profile picture.",
 		photoUpdated: "Profile picture updated.",
 		photoRemoved: "Profile picture removed.",
@@ -164,6 +186,7 @@ export const en = {
 		perfMonitorHint: "Dev only: shows WebView sync stats",
 		account: "Account",
 		resetDemo: "Reset demo listings",
+		expireNow: "Expire my broadcast now",
 		signOut: "Sign out",
 	},
 
@@ -183,7 +206,7 @@ export const en = {
 		claim: "Claim 1 serving",
 		notAvailable: "Not available",
 		shareHere: "Share a meal here",
-		shareHereHint: "Broadcast 5 servings at your live location.",
+		shareHereHint: "Post a meal at your live location.",
 		startBroadcast: "Start broadcast",
 		summary: (left: number, total: number, status: string) =>
 			`${left}/${total} servings · ${status}`,

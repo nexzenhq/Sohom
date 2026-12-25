@@ -16,7 +16,6 @@ import { useStrings } from "@/i18n";
 import { COLORS, ROLE_THEMES, roleKey } from "@/lib/design-tokens";
 import { cn } from "@/lib/cn";
 import { useLocationStore } from "@/stores/location-store";
-import { useNoticeStore } from "@/stores/notice-store";
 import { usePreferencesStore } from "@/stores/preferences-store";
 import { selectUsername, useSessionStore } from "@/stores/session-store";
 import { FoodListing } from "@/types/food";
@@ -172,7 +171,6 @@ export const LiveMapView = ({ initialListingId, initialMode }: LiveMapViewProps)
 	const role = useSessionStore((s) => s.role);
 	const username = useSessionStore(selectUsername);
 	const perfMonitorPref = usePreferencesStore((s) => s.devPerfMonitorEnabled);
-	const showNotice = useNoticeStore((s) => s.showNotice);
 	const activeRole =
 		initialMode === "looking" || initialMode === "serving" ? initialMode : role;
 	const location = useLocationStore();
@@ -181,9 +179,8 @@ export const LiveMapView = ({ initialListingId, initialMode }: LiveMapViewProps)
 		listings,
 		currentBroadcast,
 		radiusKm,
-		isBusy,
+		pending,
 		setRadiusKm,
-		createBroadcast,
 		extendBroadcast,
 		renewBroadcast,
 		togglePauseBroadcast,
@@ -305,20 +302,8 @@ export const LiveMapView = ({ initialListingId, initialMode }: LiveMapViewProps)
 		);
 	};
 
-	const handleQuickBroadcast = async () => {
-		if (!location.coords) {
-			showNotice("warning", t.notice.waitingForGps);
-			return;
-		}
-		const created = await createBroadcast({
-			title: "Hot Meal Portions",
-			description: "Freshly prepared servings ready for pickup.",
-			servings: 5,
-			serverName: username ?? "admin",
-			location: location.coords,
-		});
-		setSelectedListingId(created.id);
-	};
+	const openBroadcastForm = (id?: string) =>
+		router.push({ pathname: "/broadcast", params: id ? { id } : {} });
 
 	const permissionDenied = location.permission === "denied";
 	const status = permissionDenied
@@ -470,7 +455,7 @@ export const LiveMapView = ({ initialListingId, initialMode }: LiveMapViewProps)
 							{selectedListing.serverName === username ? (
 								<BroadcastActions
 									broadcast={selectedListing}
-									isBusy={isBusy}
+									pending={pending}
 									onTogglePause={() =>
 										togglePauseBroadcast(
 											selectedListing.id,
@@ -478,8 +463,9 @@ export const LiveMapView = ({ initialListingId, initialMode }: LiveMapViewProps)
 										)
 									}
 									onExtend={() => extendBroadcast(selectedListing.id)}
+									onEdit={() => openBroadcastForm(selectedListing.id)}
 									onRenew={() => renewBroadcast(selectedListing.id)}
-									onStartNew={handleQuickBroadcast}
+									onStartNew={() => openBroadcastForm()}
 								/>
 							) : (
 								<Button
@@ -489,7 +475,8 @@ export const LiveMapView = ({ initialListingId, initialMode }: LiveMapViewProps)
 									label={
 										selectedListing.status === "active" ? t.map.claim : t.map.notAvailable
 									}
-									disabled={isBusy || selectedListing.status !== "active"}
+									loading={pending.claim}
+									disabled={selectedListing.status !== "active"}
 									onPress={() => claimListing(selectedListing.id, username ?? "guest")}
 								/>
 							)}
@@ -515,7 +502,7 @@ export const LiveMapView = ({ initialListingId, initialMode }: LiveMapViewProps)
 							{currentBroadcast ? (
 								<BroadcastActions
 									broadcast={currentBroadcast}
-									isBusy={isBusy}
+									pending={pending}
 									onTogglePause={() =>
 										togglePauseBroadcast(
 											currentBroadcast.id,
@@ -523,8 +510,9 @@ export const LiveMapView = ({ initialListingId, initialMode }: LiveMapViewProps)
 										)
 									}
 									onExtend={() => extendBroadcast(currentBroadcast.id)}
+									onEdit={() => openBroadcastForm(currentBroadcast.id)}
 									onRenew={() => renewBroadcast(currentBroadcast.id)}
-									onStartNew={handleQuickBroadcast}
+									onStartNew={() => openBroadcastForm()}
 								/>
 							) : (
 								<Button
@@ -532,8 +520,7 @@ export const LiveMapView = ({ initialListingId, initialMode }: LiveMapViewProps)
 									tone="primary"
 									icon="radio-outline"
 									label={t.map.startBroadcast}
-									loading={isBusy}
-									onPress={handleQuickBroadcast}
+									onPress={() => openBroadcastForm()}
 								/>
 							)}
 						</Card>

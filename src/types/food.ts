@@ -36,7 +36,14 @@ export interface FoodListing {
 	distanceKm?: number;
 }
 
-export type MutationType = "create" | "extend" | "renew" | "pause" | "resume" | "claim";
+export type MutationType =
+	| "create"
+	| "edit"
+	| "extend"
+	| "renew"
+	| "pause"
+	| "resume"
+	| "claim";
 
 export interface QueuedMutation {
 	id: string;

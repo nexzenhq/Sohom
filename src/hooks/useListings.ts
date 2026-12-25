@@ -1,6 +1,5 @@
 import {
 	keepPreviousData,
-	useIsMutating,
 	useMutation,
 	useQuery,
 	useQueryClient,
@@ -8,12 +7,17 @@ import {
 import { useCallback } from "react";
 
 import { useStrings } from "@/i18n";
-import { CreateBroadcastInput, isLive, listingsRepository } from "@/services/listings";
+import {
+	type BroadcastDetails,
+	type CreateBroadcastInput,
+	isLive,
+	listingsRepository,
+} from "@/services/listings";
 import { useLocationStore } from "@/stores/location-store";
 import { useNoticeStore } from "@/stores/notice-store";
 import { useRadiusStore } from "@/stores/radius-store";
 import { selectUsername, useSessionStore } from "@/stores/session-store";
-import { ActivityEntry, FoodListing, GeoPoint, UserStats } from "@/types/food";
+import type { ActivityEntry, FoodListing, GeoPoint, UserStats } from "@/types/food";
 
 export { RADIUS_OPTIONS_KM } from "@/stores/radius-store";
 
@@ -62,8 +66,12 @@ const listingKeys = {
 };
 
 /**
- * Nearby listings, the user's broadcast, stats, activity and listing mutations.
+ * Nearby listings, the user's broadcast, stats, activity and listing actions.
  * Backed by one shared TanStack Query cache, so every screen sees the same data.
+ *
+ * Actions are fire-and-forget (`mutate`): each reports its own result as a notice.
+ * `pending.<action>` is true only while that action runs, so one slow or failed
+ * action never locks the other buttons.
  */
 export const useListings = () => {
 	const queryClient = useQueryClient();
@@ -110,29 +118,46 @@ export const useListings = () => {
 		[queryClient],
 	);
 
-	// Shared by every listing mutation: refetch all listing data once it settles.
-	const mutationDefaults = {
-		mutationKey: listingKeys.all,
-		onSettled: refresh,
+	// Shared by every action. The refetch is not awaited, so the button frees up as
+	// soon as the change is saved; a failure always shows instead of doing nothing.
+	const actionDefaults = {
+		onSettled: () => {
+			void refresh();
+		},
+		onError: (error: Error) => {
+			if (__DEV__) console.warn("[listings] action failed", error);
+			showNotice("error", t.notice.actionFailed);
+		},
 	};
 
 	const createMutation = useMutation({
-		...mutationDefaults,
+		...actionDefaults,
 		mutationFn: (input: CreateBroadcastInput) =>
 			listingsRepository.createBroadcast(input),
 		onSuccess: (created) => showNotice("success", t.notice.broadcastLive(created.title)),
 	});
 
+	const editMutation = useMutation({
+		...actionDefaults,
+		mutationFn: ({ id, details }: { id: string; details: BroadcastDetails }) =>
+			listingsRepository.updateBroadcast(id, details),
+		onSuccess: (updated) => {
+			if (updated) showNotice("success", t.notice.edited);
+			else showNotice("warning", t.notice.unavailable);
+		},
+	});
+
 	const extendMutation = useMutation({
-		...mutationDefaults,
+		...actionDefaults,
 		mutationFn: (id: string) => listingsRepository.extendBroadcast(id),
 		onSuccess: (updated) => {
 			if (updated) showNotice("info", t.notice.extended);
+			else showNotice("warning", t.notice.unavailable);
 		},
 	});
 
 	const renewMutation = useMutation({
-		...mutationDefaults,
+		...actionDefaults,
 		mutationFn: (id: string) => listingsRepository.renewBroadcast(id),
 		onSuccess: (updated) => {
 			if (updated) showNotice("success", t.notice.renewed);
@@ -141,34 +166,38 @@ export const useListings = () => {
 	});
 
 	const pauseMutation = useMutation({
-		...mutationDefaults,
+		...actionDefaults,
 		mutationFn: ({ id, paused }: { id: string; paused: boolean }) =>
 			listingsRepository.setBroadcastPaused(id, paused),
 		onSuccess: (updated, { paused }) => {
-			if (updated) showNotice("info", paused ? t.notice.paused : t.notice.resumed);
+			if (!updated) showNotice("warning", t.notice.unavailable);
+			else showNotice("info", paused ? t.notice.paused : t.notice.resumed);
 		},
 	});
 
 	const claimMutation = useMutation({
-		...mutationDefaults,
+		...actionDefaults,
 		mutationFn: ({ id, claimerName }: { id: string; claimerName: string }) =>
 			listingsRepository.claimListing(id, claimerName),
 		onSuccess: (updated) => {
-			if (updated) {
-				showNotice("success", t.notice.claimed(updated.remainingServings));
-			} else {
-				showNotice("warning", t.notice.unavailable);
-			}
+			if (updated) showNotice("success", t.notice.claimed(updated.remainingServings));
+			else showNotice("warning", t.notice.unavailable);
 		},
 	});
 
 	const resetMutation = useMutation({
-		...mutationDefaults,
+		...actionDefaults,
 		mutationFn: () => listingsRepository.resetDemoListings(coords),
 		onSuccess: () => showNotice("info", t.notice.demoReset),
 	});
 
-	const isBusy = useIsMutating({ mutationKey: listingKeys.all }) > 0;
+	const expireMutation = useMutation({
+		...actionDefaults,
+		mutationFn: (id: string) => listingsRepository.expireBroadcastNow(id),
+		onSuccess: (updated) => {
+			if (updated) showNotice("info", t.notice.expiredNow);
+		},
+	});
 
 	return {
 		listings: nearbyQuery.data ?? EMPTY_LISTINGS,
@@ -176,16 +205,30 @@ export const useListings = () => {
 		stats: statsQuery.data ?? EMPTY_STATS,
 		recentActivity: activityQuery.data ?? EMPTY_ACTIVITY,
 		radiusKm,
-		isBusy,
 		refresh,
 		setRadiusKm,
-		createBroadcast: createMutation.mutateAsync,
-		extendBroadcast: extendMutation.mutateAsync,
-		renewBroadcast: renewMutation.mutateAsync,
+		pending: {
+			create: createMutation.isPending,
+			edit: editMutation.isPending,
+			extend: extendMutation.isPending,
+			renew: renewMutation.isPending,
+			pause: pauseMutation.isPending,
+			claim: claimMutation.isPending,
+			reset: resetMutation.isPending,
+			expire: expireMutation.isPending,
+		},
+		createBroadcast: createMutation.mutate,
+		updateBroadcast: (id: string, details: BroadcastDetails, onDone?: () => void) =>
+			editMutation.mutate({ id, details }, { onSuccess: onDone }),
+		extendBroadcast: (id: string) => extendMutation.mutate(id),
+		renewBroadcast: (id: string) => renewMutation.mutate(id),
 		togglePauseBroadcast: (id: string, paused: boolean) =>
-			pauseMutation.mutateAsync({ id, paused }),
+			pauseMutation.mutate({ id, paused }),
 		claimListing: (id: string, claimerName: string) =>
-			claimMutation.mutateAsync({ id, claimerName }),
-		resetDemoListings: () => resetMutation.mutateAsync(),
+			claimMutation.mutate({ id, claimerName }),
+		resetDemoListings: () => resetMutation.mutate(),
+		expireBroadcastNow: (id: string) => expireMutation.mutate(id),
 	};
 };
+
+export type ListingsPending = ReturnType<typeof useListings>["pending"];

@@ -17,6 +17,7 @@ import { StatRow } from "@/components/ui/StatRow";
 import { Icon } from "@/components/ui/styled";
 import { RADIUS_OPTIONS_KM, useListings } from "@/hooks/useListings";
 import { useStrings } from "@/i18n";
+import { isLive } from "@/services/listings";
 import { roleKey } from "@/lib/design-tokens";
 import { useNoticeStore } from "@/stores/notice-store";
 import { usePreferencesStore } from "@/stores/preferences-store";
@@ -47,8 +48,16 @@ const ProfileScreen = () => {
 	const updatePreferences = usePreferencesStore((s) => s.updatePreferences);
 	const showNotice = useNoticeStore((s) => s.showNotice);
 
-	const { stats, isBusy, radiusKm, setRadiusKm, refresh, resetDemoListings } =
-		useListings();
+	const {
+		stats,
+		currentBroadcast,
+		pending,
+		radiusKm,
+		setRadiusKm,
+		refresh,
+		resetDemoListings,
+		expireBroadcastNow,
+	} = useListings();
 
 	const defaultRoleOptions = [
 		{ value: "none", label: t.profile.askMe },
@@ -235,9 +244,18 @@ const ProfileScreen = () => {
 					fullWidth
 					icon="refresh-outline"
 					label={t.profile.resetDemo}
-					disabled={isBusy}
+					loading={pending.reset}
 					onPress={resetDemoListings}
 				/>
+				{__DEV__ && currentBroadcast && isLive(currentBroadcast) ? (
+					<Button
+						fullWidth
+						icon="hourglass-outline"
+						label={t.profile.expireNow}
+						loading={pending.expire}
+						onPress={() => expireBroadcastNow(currentBroadcast.id)}
+					/>
+				) : null}
 				<Button
 					fullWidth
 					tone="danger"

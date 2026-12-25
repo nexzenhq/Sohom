@@ -54,6 +54,7 @@ const RootLayout = () => {
 						<Stack.Screen name="index" />
 						<Stack.Screen name="profile" />
 						<Stack.Screen name="explore" />
+						<Stack.Screen name="broadcast" />
 					</Stack>
 					<GlobalNotice />
 				</QueryClientProvider>

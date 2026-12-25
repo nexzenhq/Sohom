@@ -102,6 +102,25 @@ export const bn: Strings = {
 		pause: "বিরতি",
 		resume: "আবার চালু",
 		extend: "+৩০ মিনিট",
+		edit: "এডিট",
+	},
+
+	form: {
+		newTitle: "খাবার ভাগ করুন",
+		editTitle: "আপনার পোস্ট এডিট করুন",
+		title: "কী খাবার দিচ্ছেন?",
+		titlePlaceholder: "যেমন: ভাত ও তরকারি",
+		details: "বিস্তারিত (ঐচ্ছিক)",
+		detailsPlaceholder: "কোথা থেকে নেবেন, অ্যালার্জি, প্যাকেট",
+		servings: "প্লেট",
+		fewer: "কম প্লেট",
+		more: "বেশি প্লেট",
+		alreadyClaimed: (n) => `${num(n)} প্লেট আগেই নেওয়া হয়েছে`,
+		post: "পোস্ট করুন",
+		save: "সেভ করুন",
+		cancel: "বাতিল",
+		needGps: "আপনার লাইভ লোকেশনের অপেক্ষা করা হচ্ছে...",
+		notFound: "এই পোস্টটি আর চালু নেই।",
 	},
 
 	nearby: {
@@ -116,6 +135,7 @@ export const bn: Strings = {
 		fallbackTitle: "খাবার",
 		entry: {
 			create: (title) => `পোস্ট করেছেন: ${title}`,
+			edit: (title) => `এডিট করেছেন: ${title}`,
 			extend: (title) => `৩০ মিনিট বাড়িয়েছেন: ${title}`,
 			renew: (title) => `১ ঘণ্টার জন্য নবায়ন: ${title}`,
 			pause: (title) => `বিরতি দিয়েছেন: ${title}`,
@@ -126,6 +146,9 @@ export const bn: Strings = {
 
 	notice: {
 		broadcastLive: (title) => `পোস্ট চালু হয়েছে: ${title}`,
+		edited: "পোস্ট আপডেট হয়েছে।",
+		actionFailed: "কিছু একটা সমস্যা হয়েছে। আবার চেষ্টা করুন।",
+		expiredNow: "পোস্টের মেয়াদ শেষ করা হয়েছে (ডেভ)।",
 		extended: "পোস্টের সময় ৩০ মিনিট বাড়ানো হয়েছে।",
 		renewed: "পোস্ট আরও ১ ঘণ্টার জন্য নবায়ন হয়েছে।",
 		tooLateToRenew: "নবায়নের সময় পেরিয়ে গেছে। নতুন করে খাবার পোস্ট করুন।",
@@ -134,7 +157,6 @@ export const bn: Strings = {
 		claimed: (left) => `১ প্লেট নিয়েছেন (${num(left)}টি বাকি)।`,
 		unavailable: "এই খাবারটি আর পাওয়া যাচ্ছে না।",
 		demoReset: "ক্যাশ মুছে ডেমো খাবার আবার সাজানো হয়েছে।",
-		waitingForGps: "পোস্ট করার আগে লাইভ জিপিএসের জন্য অপেক্ষা করা হচ্ছে।",
 		photoAccess: "প্রোফাইল ছবি দিতে ছবির অনুমতি দিন।",
 		photoUpdated: "প্রোফাইল ছবি বদলানো হয়েছে।",
 		photoRemoved: "প্রোফাইল ছবি সরানো হয়েছে।",
@@ -165,6 +187,7 @@ export const bn: Strings = {
 		perfMonitorHint: "শুধু ডেভেলপারদের জন্য: WebView সিঙ্কের তথ্য",
 		account: "অ্যাকাউন্ট",
 		resetDemo: "ডেমো খাবার রিসেট করুন",
+		expireNow: "আমার পোস্টের মেয়াদ এখনই শেষ করুন",
 		signOut: "সাইন আউট",
 	},
 
@@ -184,7 +207,7 @@ export const bn: Strings = {
 		claim: "১ প্লেট নিন",
 		notAvailable: "পাওয়া যাচ্ছে না",
 		shareHere: "এখান থেকে খাবার ভাগ করুন",
-		shareHereHint: "আপনার লাইভ লোকেশনে ৫ প্লেট খাবার পোস্ট করুন।",
+		shareHereHint: "আপনার লাইভ লোকেশনে খাবার পোস্ট করুন।",
 		startBroadcast: "পোস্ট করুন",
 		summary: (left, total, status) => `${num(left)}/${num(total)} প্লেট · ${status}`,
 		you: "(আপনি)",

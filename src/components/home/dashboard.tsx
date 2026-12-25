@@ -32,7 +32,7 @@ export const Dashboard = () => {
 		stats,
 		recentActivity,
 		radiusKm,
-		isBusy,
+		pending,
 		refresh,
 		setRadiusKm,
 		extendBroadcast,
@@ -60,6 +60,9 @@ export const Dashboard = () => {
 			pathname: "/explore",
 			params: listingId ? { mode, listingId } : { mode },
 		});
+
+	const openBroadcastForm = (id?: string) =>
+		router.push({ pathname: "/broadcast", params: id ? { id } : {} });
 
 	const handleSelectRole = (selectedRole: Role) => {
 		setRole(selectedRole);
@@ -113,11 +116,12 @@ export const Dashboard = () => {
 			{role === "serving" || currentBroadcast ? (
 				<ActiveBroadcastCard
 					broadcast={currentBroadcast}
-					isBusy={isBusy}
+					pending={pending}
 					onTogglePause={(b) => togglePauseBroadcast(b.id, b.status !== "paused")}
 					onExtend={(b) => extendBroadcast(b.id)}
+					onEdit={(b) => openBroadcastForm(b.id)}
 					onRenew={(b) => renewBroadcast(b.id)}
-					onStart={() => openMap("serving")}
+					onStart={() => openBroadcastForm()}
 				/>
 			) : (
 				<QuickNearbyCard

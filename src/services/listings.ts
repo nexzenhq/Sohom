@@ -43,10 +43,14 @@ const isRenewable = (listing: FoodListing, now: number): boolean =>
 	listing.remainingServings > 0 &&
 	now - listing.expiresAt <= RENEW_WINDOW_MS;
 
-export interface CreateBroadcastInput {
+/** What a server can write about their meal, when posting or editing it. */
+export interface BroadcastDetails {
 	title: string;
 	description: string;
 	servings: number;
+}
+
+export interface CreateBroadcastInput extends BroadcastDetails {
 	serverName: string;
 	location: GeoPoint;
 	ttlMs?: number;
@@ -60,11 +64,15 @@ export interface ListingsRepository {
 	getRecentActivity: (limit?: number) => Promise<ActivityEntry[]>;
 	resetDemoListings: (origin?: GeoPoint | null) => Promise<FoodListing[]>;
 	createBroadcast: (input: CreateBroadcastInput) => Promise<FoodListing>;
+	/** Edits a live broadcast. Servings never drop below what was already claimed. */
+	updateBroadcast: (id: string, details: BroadcastDetails) => Promise<FoodListing | null>;
 	extendBroadcast: (id: string, extraMs?: number) => Promise<FoodListing | null>;
 	/** Brings an expired broadcast back for a fresh pickup window. */
 	renewBroadcast: (id: string) => Promise<FoodListing | null>;
 	setBroadcastPaused: (id: string, paused: boolean) => Promise<FoodListing | null>;
 	claimListing: (id: string, claimerName: string) => Promise<FoodListing | null>;
+	/** Dev only, like resetDemoListings: expires a live broadcast now to test renewing. */
+	expireBroadcastNow: (id: string) => Promise<FoodListing | null>;
 }
 
 const buildSeedListings = (origin: GeoPoint): FoodListing[] => {
@@ -115,163 +123,201 @@ const normalizeExpiry = (listings: FoodListing[], now: number): FoodListing[] =>
 	});
 };
 
-class LocalListingsRepository implements ListingsRepository {
-	private async loadNormalized(seedOrigin?: GeoPoint): Promise<FoodListing[]> {
-		const now = Date.now();
-		let stored = await storage.getListings();
-		if (stored.length === 0 && seedOrigin) {
-			stored = buildSeedListings(seedOrigin);
-			await storage.setListings(stored);
-		}
-		const normalized = normalizeExpiry(stored, now);
-		await storage.setListings(normalized);
-		return normalized;
-	}
+let queue: Promise<unknown> = Promise.resolve();
 
-	/**
-	 * Applies `change` to one listing and logs the mutation.
-	 * `change` returns null to refuse, which leaves storage untouched.
-	 */
-	private async updateListing(
-		id: string,
-		change: (item: FoodListing, now: number) => FoodListing | null,
-		mutation: Pick<QueuedMutation, "type" | "payload">,
-	): Promise<FoodListing | null> {
+/**
+ * Runs storage tasks one at a time. AsyncStorage has no transactions, so two
+ * overlapping read-modify-writes would otherwise lose one of the changes.
+ * Tasks must not call `serial` themselves, or they wait on their own turn.
+ */
+const serial = <T>(task: () => Promise<T>): Promise<T> => {
+	const run = queue.then(task, task);
+	queue = run.catch(() => undefined);
+	return run;
+};
+
+/** Listings with expiry applied. Reads never write, except to seed an empty store. */
+const loadListings = async (seedOrigin?: GeoPoint): Promise<FoodListing[]> => {
+	let stored = await storage.getListings();
+	if (stored.length === 0 && seedOrigin) {
+		stored = buildSeedListings(seedOrigin);
+		await storage.setListings(stored);
+	}
+	return normalizeExpiry(stored, Date.now());
+};
+
+/**
+ * Applies `change` to one listing, saves it and logs `mutation` (null skips the log).
+ * `change` returns null to refuse, which leaves storage untouched.
+ */
+const updateListing = (
+	id: string,
+	change: (item: FoodListing, now: number) => FoodListing | null,
+	mutation: Pick<QueuedMutation, "type" | "payload"> | null,
+): Promise<FoodListing | null> =>
+	serial(async () => {
 		const now = Date.now();
-		const all = await this.loadNormalized();
+		const all = await loadListings();
 		const current = all.find((item) => item.id === id);
 		const updated = current ? change(current, now) : null;
 		if (!updated) return null;
 
 		await storage.setListings(all.map((item) => (item.id === id ? updated : item)));
-		await storage.enqueueMutation({ id: `mut-${now}`, createdAt: now, ...mutation });
-		return updated;
-	}
-
-	async listNearby(origin: GeoPoint, radiusKm: number): Promise<FoodListing[]> {
-		const all = await this.loadNormalized(origin);
-		return all
-			.filter(isLive)
-			.map((item) => ({
-				...item,
-				distanceKm: haversineDistanceKm(origin, item.location),
-			}))
-			.filter((item) => (item.distanceKm ?? 0) <= radiusKm)
-			.sort((a, b) => (a.distanceKm ?? 0) - (b.distanceKm ?? 0));
-	}
-
-	async getCurrentBroadcastForUser(username: string): Promise<FoodListing | null> {
-		const now = Date.now();
-		const all = await this.loadNormalized();
-		// Listings are stored newest first, so this finds the latest one.
-		const match = all.find(
-			(item) => item.serverName === username && (isLive(item) || isRenewable(item, now)),
-		);
-		return match ?? null;
-	}
-
-	async getStatsForUser(username: string): Promise<UserStats> {
-		const all = await this.loadNormalized();
-		let mealsShared = 0;
-		let servingsClaimed = 0;
-		let activeBroadcasts = 0;
-
-		for (const item of all) {
-			if (item.serverName === username) {
-				mealsShared += item.servings - item.remainingServings;
-				if (isLive(item)) activeBroadcasts += 1;
-			}
-			servingsClaimed += item.claimedBy.filter((c) => c === username).length;
+		if (mutation) {
+			await storage.enqueueMutation({ id: `mut-${now}`, createdAt: now, ...mutation });
 		}
+		return updated;
+	});
 
-		return { mealsShared, servingsClaimed, activeBroadcasts };
-	}
+const localListingsRepository: ListingsRepository = {
+	listNearby: (origin, radiusKm) =>
+		serial(async () => {
+			const all = await loadListings(origin);
+			return all
+				.filter(isLive)
+				.map((item) => ({
+					...item,
+					distanceKm: haversineDistanceKm(origin, item.location),
+				}))
+				.filter((item) => item.distanceKm <= radiusKm)
+				.sort((a, b) => a.distanceKm - b.distanceKm);
+		}),
 
-	async getRecentActivity(limit = 4): Promise<ActivityEntry[]> {
-		const [mutations, allListings] = await Promise.all([
-			storage.getQueuedMutations(),
-			this.loadNormalized(),
-		]);
-		const titleById = new Map(allListings.map((l) => [l.id, l.title]));
+	getCurrentBroadcastForUser: (username) =>
+		serial(async () => {
+			const now = Date.now();
+			const all = await loadListings();
+			// Listings are stored newest first, so this finds the latest one.
+			const match = all.find(
+				(item) =>
+					item.serverName === username && (isLive(item) || isRenewable(item, now)),
+			);
+			return match ?? null;
+		}),
 
-		return [...mutations]
-			.sort((a, b) => b.createdAt - a.createdAt)
-			.slice(0, limit)
-			.map((m) => ({
-				id: m.id,
-				type: m.type,
-				timestamp: m.createdAt,
-				title: titleById.get(String(m.payload.listingId ?? "")) ?? null,
-			}));
-	}
+	getStatsForUser: (username) =>
+		serial(async () => {
+			const all = await loadListings();
+			let mealsShared = 0;
+			let servingsClaimed = 0;
+			let activeBroadcasts = 0;
 
-	async resetDemoListings(origin?: GeoPoint | null): Promise<FoodListing[]> {
-		await storage.clearCachedListingsData();
-		if (!origin) return [];
-		const seeded = buildSeedListings(origin);
-		await storage.setListings(seeded);
-		return seeded;
-	}
+			for (const item of all) {
+				if (item.serverName === username) {
+					mealsShared += item.servings - item.remainingServings;
+					if (isLive(item)) activeBroadcasts += 1;
+				}
+				servingsClaimed += item.claimedBy.filter((c) => c === username).length;
+			}
 
-	async createBroadcast(input: CreateBroadcastInput): Promise<FoodListing> {
-		const now = Date.now();
-		const all = await this.loadNormalized(input.location);
-		const created: FoodListing = {
-			id: `broadcast-${now}`,
-			title: input.title.trim() || "Fresh Food Available",
-			description: input.description.trim() || "Home-cooked portions available nearby.",
-			servings: Math.max(1, input.servings),
-			remainingServings: Math.max(1, input.servings),
-			serverName: input.serverName,
-			location: input.location,
-			status: "active",
-			createdAt: now,
-			expiresAt: now + (input.ttlMs ?? DEFAULT_TTL_MS),
-			claimedBy: [],
-		};
-		const next = [created, ...all];
-		await storage.setListings(next);
-		await storage.enqueueMutation({
-			id: `mut-${now}`,
-			type: "create",
-			payload: { listingId: created.id },
-			createdAt: now,
-		});
-		return created;
-	}
+			return { mealsShared, servingsClaimed, activeBroadcasts };
+		}),
 
-	extendBroadcast(id: string, extraMs = EXTEND_TTL_MS): Promise<FoodListing | null> {
-		return this.updateListing(
+	getRecentActivity: (limit = 4) =>
+		serial(async () => {
+			const [mutations, allListings] = await Promise.all([
+				storage.getQueuedMutations(),
+				loadListings(),
+			]);
+			const titleById = new Map(allListings.map((l) => [l.id, l.title]));
+
+			return [...mutations]
+				.sort((a, b) => b.createdAt - a.createdAt)
+				.slice(0, limit)
+				.map((m) => ({
+					id: m.id,
+					type: m.type,
+					timestamp: m.createdAt,
+					title: titleById.get(String(m.payload.listingId ?? "")) ?? null,
+				}));
+		}),
+
+	resetDemoListings: (origin) =>
+		serial(async () => {
+			await storage.clearCachedListingsData();
+			if (!origin) return [];
+			const seeded = buildSeedListings(origin);
+			await storage.setListings(seeded);
+			return seeded;
+		}),
+
+	createBroadcast: (input) =>
+		serial(async () => {
+			const now = Date.now();
+			const all = await loadListings(input.location);
+			const servings = Math.max(1, Math.round(input.servings));
+			const created: FoodListing = {
+				id: `broadcast-${now}`,
+				title: input.title.trim() || "Fresh Food Available",
+				description: input.description.trim(),
+				servings,
+				remainingServings: servings,
+				serverName: input.serverName,
+				location: input.location,
+				status: "active",
+				createdAt: now,
+				expiresAt: now + (input.ttlMs ?? DEFAULT_TTL_MS),
+				claimedBy: [],
+			};
+			await storage.setListings([created, ...all]);
+			await storage.enqueueMutation({
+				id: `mut-${now}`,
+				type: "create",
+				payload: { listingId: created.id },
+				createdAt: now,
+			});
+			return created;
+		}),
+
+	updateBroadcast: (id, details) =>
+		updateListing(
+			id,
+			(item) => {
+				if (!isLive(item)) return null;
+				const claimed = item.servings - item.remainingServings;
+				const servings = Math.max(Math.round(details.servings), claimed, 1);
+				const remaining = servings - claimed;
+				return {
+					...item,
+					title: details.title.trim() || item.title,
+					description: details.description.trim(),
+					servings,
+					remainingServings: remaining,
+					status: remaining === 0 ? "claimed" : item.status,
+				};
+			},
+			{ type: "edit", payload: { listingId: id } },
+		),
+
+	extendBroadcast: (id, extraMs = EXTEND_TTL_MS) =>
+		updateListing(
 			id,
 			(item, now) =>
 				isLive(item)
 					? { ...item, expiresAt: Math.max(item.expiresAt, now) + extraMs }
 					: null,
 			{ type: "extend", payload: { listingId: id, extraMs } },
-		);
-	}
+		),
 
-	renewBroadcast(id: string): Promise<FoodListing | null> {
-		return this.updateListing(
+	renewBroadcast: (id) =>
+		updateListing(
 			id,
 			(item, now) =>
 				isRenewable(item, now)
 					? { ...item, status: "active", expiresAt: now + DEFAULT_TTL_MS }
 					: null,
 			{ type: "renew", payload: { listingId: id } },
-		);
-	}
+		),
 
-	setBroadcastPaused(id: string, paused: boolean): Promise<FoodListing | null> {
-		return this.updateListing(
+	setBroadcastPaused: (id, paused) =>
+		updateListing(
 			id,
 			(item) => (isLive(item) ? { ...item, status: paused ? "paused" : "active" } : null),
 			{ type: paused ? "pause" : "resume", payload: { listingId: id } },
-		);
-	}
+		),
 
-	claimListing(id: string, claimerName: string): Promise<FoodListing | null> {
-		return this.updateListing(
+	claimListing: (id, claimerName) =>
+		updateListing(
 			id,
 			(item) => {
 				if (item.status !== "active" || item.remainingServings <= 0) return null;
@@ -284,8 +330,15 @@ class LocalListingsRepository implements ListingsRepository {
 				};
 			},
 			{ type: "claim", payload: { listingId: id, claimerName } },
-		);
-	}
-}
+		),
 
-export const listingsRepository: ListingsRepository = new LocalListingsRepository();
+	expireBroadcastNow: (id) =>
+		updateListing(
+			id,
+			(item, now) =>
+				isLive(item) ? { ...item, status: "expired", expiresAt: now } : null,
+			null,
+		),
+};
+
+export const listingsRepository = localListingsRepository;

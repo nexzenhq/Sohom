@@ -5,6 +5,7 @@ import { AppText } from "@/components/ui/AppText";
 import { Badge, type BadgeTone } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
+import type { ListingsPending } from "@/hooks/useListings";
 import { useStrings } from "@/i18n";
 import type { FoodListing, ListingStatus } from "@/types/food";
 
@@ -17,19 +18,21 @@ const STATUS_TONE: Record<ListingStatus, BadgeTone> = {
 
 interface ActiveBroadcastCardProps {
 	broadcast: FoodListing | null;
-	isBusy: boolean;
+	pending: ListingsPending;
 	onTogglePause: (broadcast: FoodListing) => void;
 	onExtend: (broadcast: FoodListing) => void;
+	onEdit: (broadcast: FoodListing) => void;
 	onRenew: (broadcast: FoodListing) => void;
 	onStart: () => void;
 }
 
-/** The server's current broadcast with pause / extend / renew actions, or a start prompt. */
+/** The server's current broadcast with its actions, or a start prompt. */
 export const ActiveBroadcastCard = ({
 	broadcast,
-	isBusy,
+	pending,
 	onTogglePause,
 	onExtend,
+	onEdit,
 	onRenew,
 	onStart,
 }: ActiveBroadcastCardProps) => {
@@ -86,9 +89,10 @@ export const ActiveBroadcastCard = ({
 			<BroadcastActions
 				compact
 				broadcast={broadcast}
-				isBusy={isBusy}
+				pending={pending}
 				onTogglePause={() => onTogglePause(broadcast)}
 				onExtend={() => onExtend(broadcast)}
+				onEdit={() => onEdit(broadcast)}
 				onRenew={() => onRenew(broadcast)}
 				onStartNew={onStart}
 			/>
