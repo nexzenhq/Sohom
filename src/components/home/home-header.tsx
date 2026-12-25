@@ -27,7 +27,7 @@ export const HomeHeader = ({ isAuthenticated, avatarUri }: HomeHeaderProps) => {
 		<View className="min-h-11 flex-row items-center justify-between">
 			<View className="flex-row items-center gap-2">
 				<Icon name="restaurant" size={22} colorClassName="accent-foreground" />
-				<AppText variant="headline">Food Service</AppText>
+				<AppText variant="headline">Sohom</AppText>
 			</View>
 			<View className="flex-row items-center gap-2">
 				<Button

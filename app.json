@@ -1,6 +1,6 @@
 {
 	"expo": {
-		"name": "food-service",
+		"name": "Sohom",
 		"slug": "food-service",
 		"version": "1.0.0",
 		"orientation": "portrait",
@@ -29,7 +29,7 @@
 			[
 				"expo-location",
 				{
-					"locationAlwaysAndWhenInUsePermission": "Allow Food Service to access your live location to show nearby food and servers."
+					"locationAlwaysAndWhenInUsePermission": "Allow Sohom to access your live location to show nearby food and servers."
 				}
 			],
 			[
