@@ -1,64 +1,84 @@
-This is an Expo/React Native mobile application. Prioritize mobile-first patterns, performance, and cross-platform compatibility.
+# Sohom
 
-## Expo has changed — do not trust your training data
+Sohom ("I am That") is an Android-first, low-bandwidth app for dignity-first food surplus rescue in Bangladesh. Restaurants, venues, NGOs and volunteers share and claim surplus meals on a live map. It is built with Expo SDK 58, React Native, Expo Router, Uniwind (Tailwind CSS v4), Zustand and TanStack Query.
 
-Expo ships breaking changes every SDK release. APIs you remember are likely renamed, moved, or removed. Before writing any code that touches an Expo, EAS, or React Native API:
+## What makes Sohom special?
 
-1. Read the major version of the `expo` package in `package.json`.
-2. Fetch the matching versioned docs: `https://docs.expo.dev/versions/v<major>.0.0/`
-3. For anything else, fetch https://docs.expo.dev/llms.txt — an index of all Expo docs with corrections to common LLM misconceptions. Follow its links to the specific page you need; never answer from memory.
+### 1. Works on cheap phones and slow networks
 
-## Commands
+Most users are on low-end Android phones over 3G/4G. Keep bundles small, screens light and network calls few. Prefer text and vector icons over heavy images, and never block a screen on a request that can fail.
 
-Use `bunx` instead of `npx` if the project uses bun (`bun.lock` present).
+### 2. Dignity and privacy first
 
-```bash
-npx expo install <package>  # ALWAYS use instead of npm/yarn/pnpm/bun add — resolves SDK-compatible versions
-npx expo start              # start the dev server
-bun run lint                # lint (oxlint + the sohom plugin, config in .oxlintrc.json)
-bun run format              # format (oxfmt, config in .oxfmtrc.json)
-bun run typecheck           # bun check: app, scripts/ and oxlint-plugin-sohom/ (each has its own tsconfig.json)
-bun run check:unused        # knip: unused files, exports and dependencies
-bun run test                # bun test (lint-rule tests)
-bun run verify              # all of the above; CI runs this plus expo-doctor and an Android bundle
-bun run screenshots         # capture each screen from Expo Go into .shots/ (--list for scenes)
-npx expo-doctor             # diagnose dependency and config issues
-npx expo install --fix      # fix incompatible package versions
-```
+People claiming food should never feel exposed. Show approximate areas instead of exact personal pins, keep copy respectful, and never surface who claimed what to anyone but the people involved.
 
-Run `bun run verify` before declaring any task done. Do not use `expo lint`; this project uses oxlint, not ESLint.
+## A note from Ard
 
-## Lint rules (oxlint-plugin-sohom)
+I like ambitious ideas, simple systems, and software that feels obvious. Do not preserve complexity just because it already exists. Do not introduce machinery because it looks architecturally impressive. Understand the real constraint, then fight for the smallest model that makes the correct behavior unsurprising.
 
-Project rules live in `oxlint-plugin-sohom/` (same layout as t3code's plugin), each with a focused test.
+Channel both "measure twice, cut once" and "yagni". Fight scope creep. Try to honor the dev's intent in both a minimal and realistic fashion. If you do not know the answer or do not understand something, say so, instead of guessing.
 
-- `sohom/no-unreasoned-state-sync`: every `useEffect` is reported. Derive in render, act in handlers, use TanStack Query or Zustand. Keep an effect only when it syncs with something outside React, and say what on the line above: `// oxlint-disable-next-line sohom/no-unreasoned-state-sync -- <reason>`.
-- `sohom/require-suppression-reason`: every `oxlint-disable` / `@ts-expect-error` needs a reason.
-- `sohom/no-style-escape-hatches`: no `StyleSheet`, raw hex/rgb colors or `useCSSVariable`. Use tokens.
+The rest of this document is meant to help you navigate the codebase and make changes effectively. Think of these instructions less as "hard rules", more as "good defaults". The developer's preferences should be able to override anything here.
 
-## Navigation & Routing
+## Expo has changed, do not trust your training data
 
-- Use **Expo Router** for all navigation. Routes live in `src/app/` — every file there is a screen, `_layout.tsx` files define navigators. Keep non-route code (components, hooks, utils) outside `src/app/`.
-- Import `Link`, `router`, and `useLocalSearchParams` from `expo-router`.
-- Docs: https://docs.expo.dev/router/introduction.md
+Expo ships breaking changes every SDK release. Before writing code that touches an Expo, EAS or React Native API, read the `expo` major version in `package.json` and fetch the matching docs at `https://docs.expo.dev/versions/v<major>.0.0/`. For anything else, start from https://docs.expo.dev/llms.txt and follow its links. Never answer from memory.
 
-## Building with EAS
+## Easy ways to break things here
 
-Use EAS to build, sign, and submit the app in the cloud (`eas build`, `eas submit`) and to ship over-the-air updates (`eas update`) — no local Xcode or Android Studio required. Run EAS CLI as `bunx eas-cli <command>` in Bun projects, or `npx eas-cli@latest <command>` otherwise; substitute that for bare `eas` in docs examples.
-Docs: https://docs.expo.dev/eas/index.md
+1. **Missing surfaces or reverse states.** Check both roles (looking and serving), signed in and signed out, and every entry point (home tiles, quick actions, profile, map). Every way in needs a way out: start/stop a broadcast, pause/resume, sign in/out. A one-way door is a bug.
+2. **Drifting tokens.** Colors live in `src/global.css` (`@theme`) with JS copies in `src/lib/design-tokens.ts`. Change both together.
+3. **Breaking Expo Go.** The app runs in Expo Go today. A library with native code needs a development build, so check before adding one, and say so if it is needed.
+4. **Hand-editing native folders.** `ios/` and `android/` are generated (Continuous Native Generation). Configure native behavior in `app.json` and config plugins instead.
+5. **Stale Metro after config changes.** Restart the dev server after changing `metro.config.js`, `src/global.css` themes, or adding platform files like `*.web.tsx`.
+6. **Stale Uniwind types.** `src/uniwind-types.d.ts` is generated by Metro. If `*ClassName` props show type errors, run the dev server once to regenerate it.
 
-## Rules
+## Verifying
 
-- If `ios/` and `android/` directories do not exist, they are generated (Continuous Native Generation). Never create or edit them by hand — configure native behavior in `app.json` and config plugins.
-- Expo Go only includes its bundled native modules. After adding a library with native code, the app needs a development build: `npx expo run:ios|android` locally, or `eas build --profile development`.
-- Prefer recommended Expo modules over third-party libraries, and check your available skills before adding dependencies. Docs: https://docs.expo.dev/versions/latest/index.md
+- Before handing back or pushing, run `bun run verify` (runs `format:check`, `lint`, `typecheck`, `check:unused` and `test`). CI also runs `expo-doctor` and an Android bundle.
+- Auto-fix with `bun run format` and `bun run lint:fix`.
+- Install packages with `bunx expo install <package>`, never `bun add`. It picks SDK-compatible versions. `bunx expo install --fix` repairs mismatches.
+- Start the dev server with `bun run start` (runs `expo start`). After changing `metro.config.js` or `src/global.css` themes, restart it with `bunx expo start --clear`.
+- For UI changes, open the app on a simulator or emulator and walk the changed flow. `bun run screenshots` captures every screen into `.shots/` for before/after comparisons.
+- Add tests only for real user-facing behavior or non-trivial regressions. Skip smoke tests and standalone test files for tiny fixes.
 
-## Styling
+## Pull requests
 
-- **Uniwind** (Tailwind CSS v4 for React Native). Style with `className`; no `StyleSheet` or hardcoded colors.
-- Tokens live in `src/global.css` (`@theme`). JS copies for gradients and Leaflet live in `src/lib/design-tokens.ts`; keep both in sync.
-- `--color-accent` changes per role via `<RoleScope>` / `<Screen role>`. Use `bg-accent` / `text-accent` for anything role-colored.
-- Non-style color props need `{prop}ClassName="accent-*"` (e.g. `colorClassName="accent-muted"` on `Icon` / `ActivityIndicator`).
-- Reusable components go in `src/components/ui/` (pattern from t3code's mobile app): one component per file, variants as lookup tables, `cn()` from `src/lib/cn.ts` to merge a `className` prop. For a native Android version later, add `Name.android.tsx` with the same props.
-- Text always goes through `AppText` (Inter fonts, type scale, tones).
-- `src/uniwind-types.d.ts` is generated by Metro; run the dev server once if `*ClassName` props show type errors.
+- Never make a PR unless the developer explicitly asks you to do so.
+- Conventional commit titles, plain language: `fix(map): keep the selected listing open after a claim`.
+- Body: the problem in a sentence or two, then how you fixed it. In Verification, list your proof.
+- UI changes need before/after screenshots; motion or timing needs a short video. Upload PR evidence to GitHub, never commit PR-only screenshots or assets.
+- When babysitting: call `watch_pull_request` and end your turn. Do not poll or sleep. Verify each bot finding against the source, fix real ones, dismiss false positives with a written reason. Stay quiet when nothing is new; stop when bots are green on the latest commit.
+- Do not commit implementation plans, research notes, or agent scratch files (keep temporary material outside the worktree).
+
+## Where code lives
+
+- `src/app/` holds Expo Router screens only (`index`, `profile`, `explore`); `_layout.tsx` wires fonts, providers and the global notice. Keep non-route code out of it.
+- `src/components/ui/` is the base UI kit (t3code pattern): `AppText`, `Button`, `Card`, `Screen`, `TextField` and friends. `styled.ts` wraps third-party components with `withUniwind`.
+- `src/components/home/` holds the home screen pieces; `live-map.tsx` is the Leaflet map in a WebView (`live-map.web.tsx` is the web fallback).
+- `src/context/app-context.tsx` owns auth, preferences, role and notices.
+- `src/stores/` holds Zustand stores (location, radius); `src/hooks/useListings.ts` wraps listings in TanStack Query.
+- `src/services/listings.ts` defines the `ListingsRepository` interface with a local AsyncStorage mock; swap in a real backend behind the same interface.
+- `oxlint-plugin-sohom/` holds project lint rules, each with a test. `scripts/` holds Bun tooling.
+
+## Taste
+
+- Use `bun` as the package manager, `bun check` for typechecking, `oxlint` for linting and `oxfmt` for formatting. Use `bunx` instead of `npx`.
+- Inferred types over redundant annotations. `any` is the enemy (`typescript/no-explicit-any` enforces this).
+- Style with Uniwind `className` and theme tokens (`bg-card`, `text-muted`, `bg-accent`). No `StyleSheet`, raw colors or `useCSSVariable` (`sohom/no-style-escape-hatches` enforces this).
+- Non-style color props use `{prop}ClassName="accent-*"`, e.g. `colorClassName="accent-muted"`.
+- Role color comes from `--color-accent`, set by `<Screen role>` / `<RoleScope>`. Use `bg-accent` / `text-accent` for anything role-tinted.
+- All text goes through `AppText`. Reuse `src/components/ui/` instead of restyling controls at call sites; add a new primitive there when a pattern repeats.
+- New `ui/` primitives: one component per file, variants as lookup tables, and `cn()` from `src/lib/cn.ts` to merge a `className` prop. For a native Android version later, add `Name.android.tsx` with the same props.
+- Server data goes through TanStack Query, shared client state through Zustand. Do not mirror either into `useState`.
+- Avoid `useEffect` unless syncing with something outside React (GPS, WebView, timers, storage). Derive state in render, act in handlers, or justify a remaining effect with `// oxlint-disable-next-line sohom/no-unreasoned-state-sync -- <why>`.
+- Every lint or type suppression says why (`sohom/require-suppression-reason` enforces this).
+- Prefer recommended Expo modules over third-party libraries.
+- Use early returns, descriptive names, `const` arrow functions, and a `handle` prefix for event handlers (`handleClaim`).
+- Build accessibility in: `accessibilityRole`, `accessibilityLabel` and `accessibilityState` on interactive elements, and touch targets of at least 44pt.
+- Skip comments that restate the code. Write a short comment only for a constraint, quirk, or non-obvious invariant.
+- If a rule here fights the task in front of you, say so loudly and get a human sign-off before breaking it.
+
+## Using reference GitHub repo links
+
+When the user provides a GitHub repo link as a reference, you may clone it inside `./.ref/` without Git metadata so there is no Git conflict with this repo. Analyze the relevant code thoroughly, and do not run code inside `./.ref/` unless explicitly asked.
