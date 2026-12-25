@@ -14,6 +14,7 @@
 		"web-build/**",
 		"ios/**",
 		"android/**",
-		"assets/**"
+		"assets/**",
+		"src/uniwind-types.d.ts"
 	]
 }

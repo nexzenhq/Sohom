@@ -1,58 +1,37 @@
-import { Ionicons } from "@expo/vector-icons";
-import { StyleSheet, Text, View } from "react-native";
+import { View } from "react-native";
 
-import { cardStyles } from "@/components/home/card-styles";
-import { GlassCard } from "@/components/ui/glass";
+import { AppText } from "@/components/ui/AppText";
+import { Card } from "@/components/ui/Card";
+import { Icon } from "@/components/ui/styled";
 import type { ActivityEntry } from "@/types/food";
+
+const formatTime = (timestamp: number) =>
+	new Date(timestamp).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 
 /** Feed of the latest broadcast / claim actions. */
 export function RecentActivityCard({ entries }: { entries: ActivityEntry[] }) {
 	return (
-		<GlassCard intensity={30}>
-			<Text style={cardStyles.cardHeading}>Recent Activity</Text>
+		<Card className="gap-3">
+			<AppText variant="headline">Recent activity</AppText>
 			{entries.length === 0 ? (
-				<Text style={cardStyles.itemSub}>
-					No recent actions yet. Claim a meal or start a broadcast to see updates.
-				</Text>
+				<AppText variant="caption" tone="muted">
+					Nothing yet. Claim a meal or share one and it shows up here.
+				</AppText>
 			) : (
-				<View style={styles.activityList}>
+				<View className="gap-3">
 					{entries.map((entry) => (
-						<View key={entry.id} style={styles.activityRow}>
-							<Ionicons name="time-outline" size={14} color="#7DD3FC" />
-							<Text style={styles.activityText} numberOfLines={1}>
+						<View key={entry.id} className="flex-row items-center gap-3">
+							<Icon name="ellipse" size={8} colorClassName="accent-accent" />
+							<AppText variant="callout" className="flex-1" numberOfLines={1}>
 								{entry.label}
-							</Text>
-							<Text style={styles.activityTime}>
-								{new Date(entry.timestamp).toLocaleTimeString([], {
-									hour: "2-digit",
-									minute: "2-digit",
-								})}
-							</Text>
+							</AppText>
+							<AppText variant="caption" tone="subtle">
+								{formatTime(entry.timestamp)}
+							</AppText>
 						</View>
 					))}
 				</View>
 			)}
-		</GlassCard>
+		</Card>
 	);
 }
-
-const styles = StyleSheet.create({
-	activityList: {
-		gap: 8,
-		marginTop: 2,
-	},
-	activityRow: {
-		flexDirection: "row",
-		alignItems: "center",
-		gap: 8,
-	},
-	activityText: {
-		flex: 1,
-		fontSize: 13,
-		color: "#CBD5E1",
-	},
-	activityTime: {
-		fontSize: 11,
-		color: "#64748B",
-	},
-});

@@ -1,10 +1,13 @@
-import { Ionicons } from "@expo/vector-icons";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, View } from "react-native";
 
-import { cardStyles } from "@/components/home/card-styles";
-import { GlassCard } from "@/components/ui/glass";
+import { AppText } from "@/components/ui/AppText";
+import { Card } from "@/components/ui/Card";
+import { ChipGroup } from "@/components/ui/Chip";
+import { ListRow } from "@/components/ui/ListRow";
 import { RADIUS_OPTIONS_KM } from "@/stores/radius-store";
 import type { FoodListing } from "@/types/food";
+
+const RADIUS_CHIPS = RADIUS_OPTIONS_KM.map((km) => ({ value: km, label: `${km} km` }));
 
 interface QuickNearbyCardProps {
 	listings: FoodListing[];
@@ -14,7 +17,7 @@ interface QuickNearbyCardProps {
 	onOpenListing: (listing: FoodListing) => void;
 }
 
-/** Short list of the closest active meals, with a radius picker. */
+/** The closest active meals, with a radius picker. */
 export function QuickNearbyCard({
 	listings,
 	radiusKm,
@@ -23,99 +26,38 @@ export function QuickNearbyCard({
 	onOpenListing,
 }: QuickNearbyCardProps) {
 	return (
-		<GlassCard>
-			<View style={cardStyles.sectionHeaderRow}>
-				<Text style={cardStyles.cardHeading}>Quick Nearby</Text>
-				<View style={styles.radiusRow}>
-					{RADIUS_OPTIONS_KM.map((km) => (
-						<Pressable
-							key={km}
-							onPress={() => onRadiusChange(km)}
-							style={[styles.radiusChip, radiusKm === km && styles.radiusChipActive]}
-						>
-							<Text style={styles.radiusText}>{km}k</Text>
-						</Pressable>
-					))}
-				</View>
-			</View>
+		<Card className="gap-3">
+			<AppText variant="headline">Nearby meals</AppText>
+			<ChipGroup options={RADIUS_CHIPS} value={radiusKm} onChange={onRadiusChange} />
+
 			{listings.length === 0 ? (
-				<Text style={cardStyles.itemSub}>
-					{isLocating
-						? "Acquiring GPS to find nearby meals..."
-						: `No active meals within ${radiusKm} km.`}
-				</Text>
+				<View className="flex-row items-center gap-3 py-3">
+					{isLocating ? (
+						<ActivityIndicator size="small" colorClassName="accent-accent" />
+					) : null}
+					<AppText variant="caption" tone="muted" className="flex-1">
+						{isLocating
+							? "Finding your location..."
+							: `No meals within ${radiusKm} km right now. Try a wider radius.`}
+					</AppText>
+				</View>
 			) : (
-				<View style={styles.listStack}>
+				<View>
 					{listings.map((item) => (
-						<Pressable
+						<ListRow
 							key={item.id}
+							icon="restaurant-outline"
+							title={item.title}
+							subtitle={`${
+								item.distanceKm !== undefined
+									? `${item.distanceKm.toFixed(1)} km away`
+									: "Nearby"
+							} · ${item.remainingServings} left`}
 							onPress={() => onOpenListing(item)}
-							style={styles.nearbyRow}
-						>
-							<View style={styles.nearbyMeta}>
-								<Text style={styles.nearbyTitle}>{item.title}</Text>
-								<Text style={styles.nearbySub}>
-									{item.distanceKm !== undefined
-										? `${item.distanceKm.toFixed(2)} km`
-										: "nearby"}{" "}
-									• {item.remainingServings} left
-								</Text>
-							</View>
-							<Ionicons name="navigate-outline" size={18} color="#38BDF8" />
-						</Pressable>
+						/>
 					))}
 				</View>
 			)}
-		</GlassCard>
+		</Card>
 	);
 }
-
-const styles = StyleSheet.create({
-	radiusRow: {
-		flexDirection: "row",
-		gap: 6,
-	},
-	radiusChip: {
-		borderWidth: 1,
-		borderColor: "rgba(255,255,255,0.2)",
-		borderRadius: 999,
-		paddingHorizontal: 8,
-		paddingVertical: 3,
-	},
-	radiusChipActive: {
-		borderColor: "#38BDF8",
-		backgroundColor: "rgba(56,189,248,0.22)",
-	},
-	radiusText: {
-		fontSize: 11,
-		fontWeight: "700",
-		color: "#F8FAFC",
-	},
-	listStack: {
-		gap: 10,
-	},
-	nearbyRow: {
-		flexDirection: "row",
-		alignItems: "center",
-		justifyContent: "space-between",
-		backgroundColor: "rgba(255,255,255,0.05)",
-		borderWidth: 1,
-		borderColor: "rgba(255,255,255,0.1)",
-		borderRadius: 14,
-		paddingHorizontal: 12,
-		paddingVertical: 10,
-	},
-	nearbyMeta: {
-		flex: 1,
-		gap: 2,
-	},
-	nearbyTitle: {
-		fontSize: 14,
-		fontWeight: "700",
-		color: "#F8FAFC",
-	},
-	nearbySub: {
-		fontSize: 12,
-		color: "#94A3B8",
-	},
-});

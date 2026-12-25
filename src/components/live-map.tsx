@@ -1,15 +1,19 @@
-import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { WebView, WebViewMessageEvent, WebViewProps } from "react-native-webview";
 
-import { NoticeBanner } from "@/components/NoticeBanner";
-import { GlassButton, GlassCard } from "@/components/ui/glass";
-import { BottomTabInset } from "@/constants/theme";
+import { AppText } from "@/components/ui/AppText";
+import { Button } from "@/components/ui/Button";
+import { Card } from "@/components/ui/Card";
+import { ChipGroup } from "@/components/ui/Chip";
+import { IconButton } from "@/components/ui/IconButton";
+import { RoleScope } from "@/components/ui/Screen";
 import { useAppState } from "@/context/app-context";
 import { RADIUS_OPTIONS_KM, useListings } from "@/hooks/useListings";
+import { COLORS, ROLE_THEMES, roleKey } from "@/lib/design-tokens";
+import { cn } from "@/lib/cn";
 import { useLocationStore } from "@/stores/location-store";
 import { FoodListing } from "@/types/food";
 
@@ -24,6 +28,15 @@ const OsmWebView = WebView as unknown as React.ComponentType<
 const DEFAULT_LAT = 23.8103;
 const DEFAULT_LNG = 90.4125;
 const SYNC_THROTTLE_MS = 1200;
+const RADIUS_CHIPS = RADIUS_OPTIONS_KM.map((km) => ({ value: km, label: `${km} km` }));
+
+/** Pin colors used inside the Leaflet page. */
+const PIN_COLORS = {
+	looking: ROLE_THEMES.looking.accent,
+	serving: ROLE_THEMES.serving.accent,
+	none: ROLE_THEMES.none.accent,
+	paused: COLORS.paused,
+};
 
 function buildLeafletHtml(initialLat: number, initialLng: number) {
 	return `<!DOCTYPE html>
@@ -37,15 +50,19 @@ function buildLeafletHtml(initialLat: number, initialLng: number) {
       padding: 0;
       width: 100%;
       height: 100%;
-      background: #0f172a;
+      background: ${COLORS.screen};
+    }
+    /* Darken the OSM tiles so the map matches the app's dark UI. */
+    .leaflet-tile-pane {
+      filter: invert(1) hue-rotate(180deg) brightness(0.85) contrast(0.9) saturate(0.6);
     }
     .leaflet-control-attribution {
       font-size: 10px !important;
-      background: rgba(15, 23, 42, 0.72) !important;
-      color: #cbd5e1 !important;
+      background: rgba(12, 12, 15, 0.72) !important;
+      color: ${COLORS.muted} !important;
     }
     .leaflet-control-attribution a {
-      color: #7dd3fc !important;
+      color: ${COLORS.foreground} !important;
     }
   </style>
 </head>
@@ -53,6 +70,7 @@ function buildLeafletHtml(initialLat: number, initialLng: number) {
   <div id="map"></div>
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script>
+    var PIN_COLORS = ${JSON.stringify(PIN_COLORS)};
     var map = L.map('map', { zoomControl: false }).setView([${initialLat}, ${initialLng}], 15);
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
       maxZoom: 19,
@@ -69,7 +87,7 @@ function buildLeafletHtml(initialLat: number, initialLng: number) {
       var half = Math.round(s / 2);
       return L.divIcon({
         className: 'custom-pin',
-        html: '<div style="width:' + s + 'px;height:' + s + 'px;border-radius:50%;background:' + color + ';border:3px solid #ffffff;box-shadow:0 2px 8px rgba(0,0,0,0.45);"></div>',
+        html: '<div style="width:' + s + 'px;height:' + s + 'px;border-radius:50%;background:' + color + ';border:3px solid ${COLORS.foreground};box-shadow:0 2px 8px rgba(0,0,0,0.45);"></div>',
         iconSize: [s, s],
         iconAnchor: [half, half]
       });
@@ -82,7 +100,7 @@ function buildLeafletHtml(initialLat: number, initialLng: number) {
       var accuracy = payload.coords.accuracy || 35;
       var role = payload.role || '';
       var username = payload.username || '';
-      var userColor = role === 'serving' ? '#34D399' : '#38BDF8';
+      var userColor = PIN_COLORS[role] || PIN_COLORS.none;
       var roleLabel = role === 'serving' ? 'Serving Food' : (role === 'looking' ? 'Looking for Food' : 'Live GPS');
 
       if (!userMarker) {
@@ -113,7 +131,7 @@ function buildLeafletHtml(initialLat: number, initialLng: number) {
 
       var list = payload.listings || [];
       list.forEach(function(item) {
-        var pinColor = item.status === 'paused' ? '#94A3B8' : (item.serverName === username ? '#FBBF24' : '#34D399');
+        var pinColor = item.status === 'paused' ? PIN_COLORS.paused : (item.serverName === username ? PIN_COLORS.serving : PIN_COLORS.looking);
         var m = L.marker([item.location.latitude, item.location.longitude], { icon: createPin(pinColor, 16) }).addTo(map);
         m.on('click', function() {
           if (window.ReactNativeWebView) {
@@ -146,8 +164,7 @@ export function LiveMapView({ initialListingId, initialMode }: LiveMapViewProps)
 	const router = useRouter();
 	const insets = useSafeAreaInsets();
 	const webViewRef = useRef<WebViewHandle | null>(null);
-	const { role, username, preferences, notice, showNotice, dismissNotice } =
-		useAppState();
+	const { role, username, preferences, showNotice } = useAppState();
 	const activeRole =
 		initialMode === "looking" || initialMode === "serving" ? initialMode : role;
 	const location = useLocationStore();
@@ -288,169 +305,151 @@ export function LiveMapView({ initialListingId, initialMode }: LiveMapViewProps)
 	};
 
 	const permissionDenied = location.permission === "denied";
-	const statusLabel = permissionDenied
-		? "Location permission denied"
+	const status = permissionDenied
+		? { label: "Location is off", dot: "bg-danger" }
 		: location.isStale
-			? "GPS signal stale"
+			? { label: "GPS signal is weak", dot: "bg-warning" }
 			: location.isLoading
-				? "Acquiring GPS fix..."
-				: "OpenStreetMap Live GPS";
+				? { label: "Finding you...", dot: "bg-subtle" }
+				: { label: "Live location", dot: "bg-success" };
+	const showServingControls = !selectedListing && activeRole === "serving";
 
 	return (
-		<View style={styles.container}>
-			<OsmWebView
-				ref={webViewRef}
-				source={htmlSource}
-				originWhitelist={["*"]}
-				javaScriptEnabled
-				domStorageEnabled
-				onLoadEnd={() => setWebReady(true)}
-				onMessage={handleWebMessage}
-				style={StyleSheet.absoluteFill}
-			/>
+		<RoleScope role={roleKey(activeRole)}>
+			<View className="flex-1 bg-screen">
+				<OsmWebView
+					ref={webViewRef}
+					source={htmlSource}
+					originWhitelist={["*"]}
+					javaScriptEnabled
+					domStorageEnabled
+					onLoadEnd={() => setWebReady(true)}
+					onMessage={handleWebMessage}
+					style={[StyleSheet.absoluteFill, { backgroundColor: COLORS.screen }]}
+				/>
 
-			{/* Top Glass Status Overlay */}
-			<View style={[styles.topOverlay, { top: insets.top + 12 }]}>
-				<NoticeBanner notice={notice} onDismiss={dismissNotice} />
-
-				<GlassCard intensity={48}>
-					<View style={styles.statusHeader}>
-						<View style={styles.liveBadge}>
-							<Pressable onPress={() => router.back()} hitSlop={8} style={styles.backBtn}>
-								<Ionicons name="chevron-back" size={18} color="#F8FAFC" />
-							</Pressable>
-							<View
-								style={[
-									styles.liveDot,
-									{
-										backgroundColor: permissionDenied
-											? "#F87171"
-											: location.isStale
-												? "#FBBF24"
-												: "#34D399",
-									},
-								]}
+				{/* Top bar: back, live status, radius */}
+				<View className="absolute inset-x-4 gap-2" style={{ top: insets.top + 8 }}>
+					<View className="flex-row items-center gap-2">
+						<IconButton
+							icon="chevron-back"
+							accessibilityLabel="Go back"
+							variant="card"
+							onPress={() => router.back()}
+						/>
+						<View className="min-h-11 flex-1 flex-row items-center gap-2.5 rounded-full border border-border bg-card px-4">
+							<View className={cn("size-2 rounded-full", status.dot)} />
+							<AppText
+								variant="callout"
+								className="flex-1 font-sans-medium"
+								numberOfLines={1}
+							>
+								{status.label}
+							</AppText>
+							{location.coords ? (
+								<AppText variant="caption" tone="subtle">
+									±{Math.round(location.accuracy ?? 0)} m
+								</AppText>
+							) : null}
+						</View>
+						{__DEV__ ? (
+							<IconButton
+								icon="speedometer-outline"
+								accessibilityLabel="Toggle perf monitor"
+								variant="card"
+								onPress={() => setShowPerfMonitor((v) => !v)}
 							/>
-							<Text style={styles.statusTitle}>{statusLabel}</Text>
-						</View>
-						<View style={styles.headerRight}>
-							{__DEV__ ? (
-								<Pressable
-									onPress={() => setShowPerfMonitor((v) => !v)}
-									style={styles.devChip}
-								>
-									<Text style={styles.devChipText}>DEV</Text>
-								</Pressable>
-							) : null}
-							{activeRole ? (
-								<View
-									style={[
-										styles.roleChip,
-										{
-											borderColor: activeRole === "serving" ? "#34D399" : "#38BDF8",
-											backgroundColor:
-												activeRole === "serving"
-													? "rgba(52,211,153,0.18)"
-													: "rgba(56,189,248,0.18)",
-										},
-									]}
-								>
-									<Text style={styles.roleChipText}>
-										{activeRole === "serving" ? "Serving Food" : "Looking for Food"}
-									</Text>
-								</View>
-							) : null}
-						</View>
+						) : null}
 					</View>
 
+					{location.coords ? (
+						<View className="flex-row items-center gap-2 self-start rounded-full border border-border bg-card py-1.5 pr-4 pl-1.5">
+							<ChipGroup options={RADIUS_CHIPS} value={radiusKm} onChange={setRadiusKm} />
+							<AppText variant="caption" tone="muted">
+								{listings.length} nearby
+							</AppText>
+						</View>
+					) : null}
+
 					{location.isLoading ? (
-						<View style={styles.loadingRow}>
-							<ActivityIndicator size="small" color="#38BDF8" />
-							<Text style={styles.coordText}>
-								Loading OpenStreetMap & GPS coordinates...
-							</Text>
-						</View>
+						<Card className="flex-row items-center gap-3 py-4">
+							<ActivityIndicator size="small" colorClassName="accent-accent" />
+							<AppText variant="callout" tone="muted">
+								Loading the map and your location...
+							</AppText>
+						</Card>
 					) : permissionDenied ? (
-						<View style={styles.deniedBox}>
-							<Text style={styles.coordText}>
-								Enable Android location permission to view your live position.
-							</Text>
-							<GlassButton onPress={location.retry} selected accentColor="#38BDF8">
-								<View style={styles.retryRow}>
-									<Ionicons name="refresh" size={16} color="#F8FAFC" />
-									<Text style={styles.retryText}>Grant Permission</Text>
-								</View>
-							</GlassButton>
-						</View>
-					) : location.coords ? (
-						<View style={styles.metaStack}>
-							<Text style={styles.coordText}>
-								Lat: {location.coords.latitude.toFixed(5)} • Lng:{" "}
-								{location.coords.longitude.toFixed(5)} • ±
-								{Math.round(location.accuracy ?? 0)}m
-							</Text>
-							<View style={styles.radiusRow}>
-								{RADIUS_OPTIONS_KM.map((km) => (
-									<Pressable
-										key={km}
-										onPress={() => setRadiusKm(km)}
-										style={[
-											styles.radiusChip,
-											radiusKm === km && styles.radiusChipActive,
-										]}
-									>
-										<Text style={styles.radiusText}>{km} km</Text>
-									</Pressable>
-								))}
-								<Text style={styles.countText}>{listings.length} nearby</Text>
-							</View>
-						</View>
+						<Card className="gap-3">
+							<AppText variant="headline">Location is off</AppText>
+							<AppText variant="caption" tone="muted">
+								Allow location access to see meals around you.
+							</AppText>
+							<Button
+								tone="primary"
+								icon="navigate"
+								label="Allow location"
+								onPress={location.retry}
+							/>
+						</Card>
 					) : null}
 
 					{__DEV__ && showPerfMonitor ? (
-						<Text style={styles.perfText}>
-							Syncs: {syncCount} • Last:{" "}
-							{lastSyncAt ? new Date(lastSyncAt).toLocaleTimeString() : "—"} • Stale:{" "}
-							{String(location.isStale)}
-						</Text>
-					) : null}
-				</GlassCard>
-			</View>
-
-			{/* Pin-tap Detail Sheet or Server Broadcast Controls */}
-			<View
-				style={[styles.bottomOverlay, { bottom: insets.bottom + BottomTabInset + 12 }]}
-			>
-				{selectedListing ? (
-					<GlassCard intensity={52}>
-						<View style={styles.sheetHeader}>
-							<View style={styles.sheetTitleWrap}>
-								<Text style={styles.sheetTitle}>{selectedListing.title}</Text>
-								<Text style={styles.sheetSub}>
-									by {selectedListing.serverName} •{" "}
-									{selectedListing.distanceKm !== undefined
-										? `${selectedListing.distanceKm.toFixed(2)} km away`
-										: "nearby"}{" "}
-									• {selectedListing.remainingServings}/{selectedListing.servings} left
-								</Text>
-							</View>
-							<Pressable onPress={() => setSelectedListingId(null)} hitSlop={8}>
-								<Ionicons name="close" size={20} color="#94A3B8" />
-							</Pressable>
+						<View className="self-start rounded-2xl bg-card px-3 py-2">
+							<AppText variant="label" className="text-warning">
+								Syncs: {syncCount} · Last:{" "}
+								{lastSyncAt ? new Date(lastSyncAt).toLocaleTimeString() : "none"} · Stale:{" "}
+								{String(location.isStale)}
+							</AppText>
 						</View>
-						<Text style={styles.sheetDesc}>{selectedListing.description}</Text>
+					) : null}
+				</View>
 
-						<View style={styles.sheetActions}>
+				{/* Bottom: recenter button above the listing sheet or serving controls */}
+				<View
+					pointerEvents="box-none"
+					className="absolute inset-x-4 gap-3"
+					style={{ bottom: insets.bottom + 16 }}
+				>
+					<IconButton
+						icon="locate"
+						accessibilityLabel="Center on my location"
+						variant="card"
+						size="large"
+						onPress={recenterMap}
+						className="self-end"
+					/>
+
+					{selectedListing ? (
+						<Card className="gap-4">
+							<View className="flex-row items-start gap-3">
+								<View className="flex-1 gap-1">
+									<AppText variant="headline">{selectedListing.title}</AppText>
+									<AppText variant="caption" tone="muted">
+										by {selectedListing.serverName} ·{" "}
+										{selectedListing.distanceKm !== undefined
+											? `${selectedListing.distanceKm.toFixed(1)} km away`
+											: "nearby"}{" "}
+										· {selectedListing.remainingServings}/{selectedListing.servings} left
+									</AppText>
+								</View>
+								<IconButton
+									icon="close"
+									accessibilityLabel="Close"
+									onPress={() => setSelectedListingId(null)}
+								/>
+							</View>
+							{selectedListing.description ? (
+								<AppText variant="callout" tone="muted">
+									{selectedListing.description}
+								</AppText>
+							) : null}
+
 							{selectedListing.serverName === username ? (
-								<>
-									<Pressable
-										disabled={isBusy}
-										onPress={() => extendBroadcast(selectedListing.id)}
-										style={styles.actionPill}
-									>
-										<Text style={styles.actionPillText}>+30m</Text>
-									</Pressable>
-									<Pressable
+								<View className="flex-row gap-2">
+									<Button
+										className="flex-1"
+										icon={selectedListing.status === "paused" ? "play" : "pause"}
+										label={selectedListing.status === "paused" ? "Resume" : "Pause"}
 										disabled={isBusy}
 										onPress={() =>
 											togglePauseBroadcast(
@@ -458,51 +457,50 @@ export function LiveMapView({ initialListingId, initialMode }: LiveMapViewProps)
 												selectedListing.status !== "paused",
 											)
 										}
-										style={styles.actionPill}
-									>
-										<Text style={styles.actionPillText}>
-											{selectedListing.status === "paused" ? "Resume" : "Pause"}
-										</Text>
-									</Pressable>
-								</>
+									/>
+									<Button
+										className="flex-1"
+										icon="time-outline"
+										label="+30 min"
+										disabled={isBusy}
+										onPress={() => extendBroadcast(selectedListing.id)}
+									/>
+								</View>
 							) : (
-								<Pressable
+								<Button
+									fullWidth
+									tone="primary"
+									icon="hand-left-outline"
+									label={
+										selectedListing.status === "active"
+											? "Claim 1 serving"
+											: "Not available"
+									}
 									disabled={isBusy || selectedListing.status !== "active"}
 									onPress={() => claimListing(selectedListing.id, username ?? "guest")}
-									style={[styles.actionPill, styles.actionPillPrimary]}
-								>
-									<Text style={styles.actionPillText}>
-										{selectedListing.status === "active"
-											? "Claim 1 Serving"
-											: "Unavailable"}
-									</Text>
-								</Pressable>
+								/>
 							)}
-						</View>
-					</GlassCard>
-				) : activeRole === "serving" ? (
-					<GlassCard intensity={48}>
-						<View style={styles.sheetHeader}>
-							<View style={styles.sheetTitleWrap}>
-								<Text style={styles.sheetTitle}>
-									{activeBroadcast ? activeBroadcast.title : "Server Broadcast"}
-								</Text>
-								<Text style={styles.sheetSub}>
+						</Card>
+					) : null}
+
+					{showServingControls ? (
+						<Card className="gap-4">
+							<View className="gap-1">
+								<AppText variant="headline">
+									{activeBroadcast ? activeBroadcast.title : "Share a meal here"}
+								</AppText>
+								<AppText variant="caption" tone="muted">
 									{activeBroadcast
-										? `${activeBroadcast.remainingServings}/${activeBroadcast.servings} servings • ${activeBroadcast.status}`
-										: "Share food at your live GPS location"}
-								</Text>
+										? `${activeBroadcast.remainingServings}/${activeBroadcast.servings} servings · ${activeBroadcast.status}`
+										: "Broadcast 5 servings at your live location."}
+								</AppText>
 							</View>
 							{activeBroadcast ? (
-								<View style={styles.inlineBtns}>
-									<Pressable
-										disabled={isBusy}
-										onPress={() => extendBroadcast(activeBroadcast.id)}
-										style={styles.actionPill}
-									>
-										<Text style={styles.actionPillText}>+30m</Text>
-									</Pressable>
-									<Pressable
+								<View className="flex-row gap-2">
+									<Button
+										className="flex-1"
+										icon={activeBroadcast.status === "paused" ? "play" : "pause"}
+										label={activeBroadcast.status === "paused" ? "Resume" : "Pause"}
 										disabled={isBusy}
 										onPress={() =>
 											togglePauseBroadcast(
@@ -510,244 +508,29 @@ export function LiveMapView({ initialListingId, initialMode }: LiveMapViewProps)
 												activeBroadcast.status !== "paused",
 											)
 										}
-										style={styles.actionPill}
-									>
-										<Text style={styles.actionPillText}>
-											{activeBroadcast.status === "paused" ? "Resume" : "Pause"}
-										</Text>
-									</Pressable>
+									/>
+									<Button
+										className="flex-1"
+										icon="time-outline"
+										label="+30 min"
+										disabled={isBusy}
+										onPress={() => extendBroadcast(activeBroadcast.id)}
+									/>
 								</View>
 							) : (
-								<Pressable
-									disabled={isBusy}
+								<Button
+									fullWidth
+									tone="primary"
+									icon="radio-outline"
+									label="Start broadcast"
+									loading={isBusy}
 									onPress={handleQuickBroadcast}
-									style={[styles.actionPill, styles.actionPillPrimary]}
-								>
-									<Text style={styles.actionPillText}>Broadcast</Text>
-								</Pressable>
+								/>
 							)}
-						</View>
-					</GlassCard>
-				) : null}
+						</Card>
+					) : null}
+				</View>
 			</View>
-
-			{/* Floating Recenter Glass Button */}
-			<View
-				style={[
-					styles.fabWrap,
-					{
-						bottom:
-							insets.bottom +
-							BottomTabInset +
-							(selectedListing || activeRole === "serving" ? 148 : 16),
-					},
-				]}
-			>
-				<Pressable onPress={recenterMap} style={styles.fab}>
-					<Ionicons name="locate" size={24} color="#F8FAFC" />
-				</Pressable>
-			</View>
-		</View>
+		</RoleScope>
 	);
 }
-
-const styles = StyleSheet.create({
-	container: {
-		flex: 1,
-		backgroundColor: "#090D16",
-	},
-	topOverlay: {
-		position: "absolute",
-		left: 16,
-		right: 16,
-		gap: 8,
-	},
-	bottomOverlay: {
-		position: "absolute",
-		left: 16,
-		right: 16,
-	},
-	statusHeader: {
-		flexDirection: "row",
-		alignItems: "center",
-		justifyContent: "space-between",
-		gap: 8,
-		marginBottom: 8,
-	},
-	headerRight: {
-		flexDirection: "row",
-		alignItems: "center",
-		gap: 6,
-	},
-	devChip: {
-		borderWidth: 1,
-		borderColor: "rgba(251,191,36,0.55)",
-		backgroundColor: "rgba(251,191,36,0.16)",
-		borderRadius: 999,
-		paddingHorizontal: 8,
-		paddingVertical: 3,
-	},
-	devChipText: {
-		fontSize: 10,
-		fontWeight: "700",
-		color: "#FDE68A",
-	},
-	liveBadge: {
-		flexDirection: "row",
-		alignItems: "center",
-		gap: 8,
-	},
-	backBtn: {
-		width: 28,
-		height: 28,
-		borderRadius: 10,
-		backgroundColor: "rgba(255,255,255,0.1)",
-		alignItems: "center",
-		justifyContent: "center",
-	},
-	liveDot: {
-		width: 10,
-		height: 10,
-		borderRadius: 5,
-	},
-	statusTitle: {
-		fontSize: 15,
-		fontWeight: "700",
-		color: "#F8FAFC",
-	},
-	roleChip: {
-		borderWidth: 1,
-		borderRadius: 999,
-		paddingHorizontal: 10,
-		paddingVertical: 4,
-	},
-	roleChipText: {
-		fontSize: 12,
-		fontWeight: "700",
-		color: "#F8FAFC",
-	},
-	loadingRow: {
-		flexDirection: "row",
-		alignItems: "center",
-		gap: 10,
-	},
-	metaStack: {
-		gap: 8,
-	},
-	coordText: {
-		fontSize: 13,
-		color: "#CBD5E1",
-	},
-	radiusRow: {
-		flexDirection: "row",
-		alignItems: "center",
-		gap: 6,
-	},
-	radiusChip: {
-		borderWidth: 1,
-		borderColor: "rgba(255,255,255,0.2)",
-		borderRadius: 999,
-		paddingHorizontal: 9,
-		paddingVertical: 3,
-		backgroundColor: "rgba(255,255,255,0.06)",
-	},
-	radiusChipActive: {
-		borderColor: "#38BDF8",
-		backgroundColor: "rgba(56,189,248,0.22)",
-	},
-	radiusText: {
-		fontSize: 11,
-		fontWeight: "700",
-		color: "#F8FAFC",
-	},
-	countText: {
-		marginLeft: "auto",
-		fontSize: 12,
-		fontWeight: "600",
-		color: "#94A3B8",
-	},
-	perfText: {
-		marginTop: 8,
-		fontSize: 11,
-		color: "#FDE68A",
-	},
-	deniedBox: {
-		gap: 12,
-	},
-	retryRow: {
-		flexDirection: "row",
-		alignItems: "center",
-		justifyContent: "center",
-		gap: 8,
-	},
-	retryText: {
-		color: "#F8FAFC",
-		fontWeight: "700",
-		fontSize: 14,
-	},
-	sheetHeader: {
-		flexDirection: "row",
-		alignItems: "center",
-		justifyContent: "space-between",
-		gap: 10,
-	},
-	sheetTitleWrap: {
-		flex: 1,
-		gap: 2,
-	},
-	sheetTitle: {
-		fontSize: 15,
-		fontWeight: "700",
-		color: "#F8FAFC",
-	},
-	sheetSub: {
-		fontSize: 12,
-		color: "#94A3B8",
-	},
-	sheetDesc: {
-		marginTop: 6,
-		fontSize: 13,
-		color: "#CBD5E1",
-	},
-	sheetActions: {
-		flexDirection: "row",
-		gap: 8,
-		marginTop: 10,
-	},
-	inlineBtns: {
-		flexDirection: "row",
-		gap: 6,
-	},
-	actionPill: {
-		borderWidth: 1,
-		borderColor: "rgba(255,255,255,0.24)",
-		backgroundColor: "rgba(255,255,255,0.1)",
-		borderRadius: 12,
-		paddingHorizontal: 12,
-		paddingVertical: 7,
-	},
-	actionPillPrimary: {
-		borderColor: "#34D399",
-		backgroundColor: "rgba(52,211,153,0.24)",
-	},
-	actionPillText: {
-		color: "#F8FAFC",
-		fontSize: 12,
-		fontWeight: "700",
-	},
-	fabWrap: {
-		position: "absolute",
-		right: 16,
-	},
-	fab: {
-		width: 52,
-		height: 52,
-		borderRadius: 26,
-		backgroundColor: "rgba(15, 23, 42, 0.82)",
-		borderWidth: 1,
-		borderColor: "rgba(56, 189, 248, 0.55)",
-		alignItems: "center",
-		justifyContent: "center",
-		elevation: 8,
-	},
-});

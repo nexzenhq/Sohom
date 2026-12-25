@@ -1,21 +1,31 @@
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useMemo } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { View } from "react-native";
 
 import { ActiveBroadcastCard } from "@/components/home/active-broadcast-card";
+import { Hero } from "@/components/home/hero";
+import { QuickActions } from "@/components/home/quick-actions";
 import { QuickNearbyCard } from "@/components/home/quick-nearby-card";
 import { RecentActivityCard } from "@/components/home/recent-activity-card";
-import { RolePicker } from "@/components/home/role-picker";
-import { SummaryStrip } from "@/components/home/summary-strip";
+import { RoleTile } from "@/components/home/role-tiles";
+import { Card } from "@/components/ui/Card";
+import { SectionHeader } from "@/components/ui/SectionHeader";
+import { StatRow } from "@/components/ui/StatRow";
 import { useAppState } from "@/context/app-context";
 import { useListings } from "@/hooks/useListings";
 import { useLocationStore } from "@/stores/location-store";
-import type { Role } from "@/types/food";
+import type { FoodRole, Role } from "@/types/food";
+
+const HERO_LINE: Record<NonNullable<FoodRole> | "none", string> = {
+	none: "What's the plan today?",
+	looking: "Hungry? Food is nearby.",
+	serving: "Ready to share a meal?",
+};
 
 /** Signed-in home view. Wires listings, location and navigation into the presentational cards. */
 export function Dashboard() {
 	const router = useRouter();
-	const { role, setRole } = useAppState();
+	const { role, setRole, username } = useAppState();
 	const isLocating = useLocationStore((s) => s.isLoading);
 	const {
 		listings,
@@ -57,15 +67,45 @@ export function Dashboard() {
 	};
 
 	return (
-		<View style={styles.dashboard}>
-			<SummaryStrip
-				nearbyMeals={nearbyMealCount}
-				activePortions={activeBroadcast?.remainingServings ?? 0}
-				claimed={stats.servingsClaimed}
+		<>
+			<Hero
+				lead="Hello"
+				highlight={username ?? "there"}
+				line={HERO_LINE[role ?? "none"]}
 			/>
 
-			<Text style={styles.choiceHeading}>Select Mode & Open Map</Text>
-			<RolePicker role={role} onSelect={handleSelectRole} />
+			<SectionHeader icon="sparkles-outline" title="Choose a mode" />
+			<View className="flex-row gap-3">
+				<RoleTile
+					role="looking"
+					currentRole={role}
+					onSelect={handleSelectRole}
+					className="min-h-[210px] flex-1"
+				/>
+				<View className="flex-1 gap-3">
+					<RoleTile
+						role="serving"
+						currentRole={role}
+						onSelect={handleSelectRole}
+						className="flex-1"
+					/>
+					<QuickActions
+						onOpenMap={() => openMap(role ?? "looking")}
+						onOpenProfile={() => router.push("/profile")}
+						onRefresh={refresh}
+					/>
+				</View>
+			</View>
+
+			<Card>
+				<StatRow
+					stats={[
+						{ label: "Meals nearby", value: nearbyMealCount },
+						{ label: "You're sharing", value: activeBroadcast?.remainingServings ?? 0 },
+						{ label: "Claimed", value: stats.servingsClaimed },
+					]}
+				/>
+			</Card>
 
 			{role === "serving" || activeBroadcast ? (
 				<ActiveBroadcastCard
@@ -74,6 +114,7 @@ export function Dashboard() {
 					onTogglePause={(b) => togglePauseBroadcast(b.id, b.status !== "paused")}
 					onExtend={(b) => extendBroadcast(b.id)}
 					onEdit={(b) => openMap("serving", b.id)}
+					onStart={() => openMap("serving")}
 				/>
 			) : (
 				<QuickNearbyCard
@@ -86,19 +127,6 @@ export function Dashboard() {
 			)}
 
 			<RecentActivityCard entries={recentActivity} />
-		</View>
+		</>
 	);
 }
-
-const styles = StyleSheet.create({
-	dashboard: {
-		gap: 14,
-	},
-	choiceHeading: {
-		fontSize: 16,
-		fontWeight: "700",
-		color: "#E2E8F0",
-		marginTop: 2,
-		marginLeft: 4,
-	},
-});

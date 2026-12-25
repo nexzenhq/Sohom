@@ -1,11 +1,38 @@
-:root {
-	--font-display:
-		Spline Sans, Inter, ui-sans-serif, system-ui, sans-serif, Apple Color Emoji,
-		Segoe UI Emoji, Segoe UI Symbol, Noto Color Emoji;
-	--font-mono:
-		ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, Liberation Mono, Courier New,
-		monospace;
-	--font-rounded:
-		"SF Pro Rounded", "Hiragino Maru Gothic ProN", Meiryo, "MS PGothic", sans-serif;
-	--font-serif: Georgia, "Times New Roman", serif;
+@import "tailwindcss";
+@import "uniwind";
+
+/*
+ * Design tokens. The app is dark-only for now, so colors live in a plain @theme block.
+ * To add a light theme later, move them into `@layer theme { :root { @variant light/dark } }`.
+ * JS-side copies (gradients, Leaflet, navigation theme) live in src/lib/design-tokens.ts.
+ */
+@theme {
+	/* Surfaces */
+	--color-screen: #0c0c0f;
+	--color-card: #1b1b1f;
+	--color-raised: #26262b;
+	--color-well: #121215;
+	--color-border: #ffffff14;
+	--color-border-strong: #ffffff29;
+
+	/* Text */
+	--color-foreground: #f4f4f6;
+	--color-muted: #a1a1aa;
+	--color-subtle: #6e6e76;
+
+	/* Accent: overridden per role with <RoleScope>. Default must match ROLE_THEMES.none.accent */
+	--color-accent: #b9a3ff;
+	--color-accent-foreground: #0c0c0f;
+
+	/* Status */
+	--color-success: #34d399;
+	--color-warning: #fbbf24;
+	--color-danger: #f87171;
+	--color-info: #60a5fa;
+
+	/* Inter, loaded with useFonts in app/_layout.tsx. One family per weight (RN has no fallbacks). */
+	--font-sans: "Inter_400Regular";
+	--font-sans-medium: "Inter_500Medium";
+	--font-sans-semibold: "Inter_600SemiBold";
+	--font-sans-bold: "Inter_700Bold";
 }
