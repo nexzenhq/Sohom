@@ -7,18 +7,15 @@ import { Card } from "@/components/ui/Card";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { Icon } from "@/components/ui/styled";
 import { TextField } from "@/components/ui/TextField";
+import { useStrings } from "@/i18n";
 import { useNoticeStore } from "@/stores/notice-store";
 import { useSessionStore } from "@/stores/session-store";
 
 type AuthMode = "signin" | "register";
 
-const AUTH_TABS = [
-	{ value: "signin", label: "Sign in" },
-	{ value: "register", label: "Create account" },
-] as const;
-
 /** Sign-in / register form. Owns its own form state and calls `login` / `register` from the session store. */
 export const AuthCard = () => {
+	const t = useStrings();
 	const login = useSessionStore((s) => s.login);
 	const register = useSessionStore((s) => s.register);
 	const showNotice = useNoticeStore((s) => s.showNotice);
@@ -28,6 +25,10 @@ export const AuthCard = () => {
 	const [confirmPass, setConfirmPass] = useState("");
 	const [showPassword, setShowPassword] = useState(false);
 	const [errorMsg, setErrorMsg] = useState<string | null>(null);
+	const authTabs = [
+		{ value: "signin", label: t.auth.signIn },
+		{ value: "register", label: t.auth.createAccount },
+	] as const;
 	const [isSubmitting, setIsSubmitting] = useState(false);
 
 	const isSignIn = authMode === "signin";
@@ -47,7 +48,7 @@ export const AuthCard = () => {
 	const handleSubmit = async () => {
 		if (isSubmitting) return;
 		if (!isSignIn && inputPass !== confirmPass) {
-			setErrorMsg("Passwords do not match.");
+			setErrorMsg(t.auth.passwordsMismatch);
 			return;
 		}
 
@@ -58,16 +59,13 @@ export const AuthCard = () => {
 				: await register(inputUser, inputPass);
 
 			if (!result.ok) {
-				setErrorMsg(result.error);
+				setErrorMsg(t.auth.errors[result.error]);
 				return;
 			}
 			setErrorMsg(null);
 			setInputPass("");
 			setConfirmPass("");
-			showNotice(
-				"success",
-				isSignIn ? "Welcome back." : "Account created. You're signed in.",
-			);
+			showNotice("success", isSignIn ? t.auth.welcomeBack : t.auth.accountCreated);
 		} finally {
 			setIsSubmitting(false);
 		}
@@ -76,18 +74,18 @@ export const AuthCard = () => {
 	return (
 		<Card className="gap-5">
 			<SegmentedControl
-				options={AUTH_TABS}
+				options={authTabs}
 				value={authMode}
 				onChange={handleAuthModeChange}
 			/>
 
 			<View className="gap-4">
 				<TextField
-					label="Username"
+					label={t.auth.username}
 					icon="person-outline"
 					value={inputUser}
 					onChangeText={handleFieldChange(setInputUser)}
-					placeholder="Your username"
+					placeholder={t.auth.usernamePlaceholder}
 					autoCapitalize="none"
 					autoCorrect={false}
 					autoComplete="username"
@@ -97,11 +95,13 @@ export const AuthCard = () => {
 				/>
 
 				<TextField
-					label="Password"
+					label={t.auth.password}
 					icon="lock-closed-outline"
 					value={inputPass}
 					onChangeText={handleFieldChange(setInputPass)}
-					placeholder={isSignIn ? "Your password" : "At least 4 characters"}
+					placeholder={
+						isSignIn ? t.auth.passwordPlaceholder : t.auth.newPasswordPlaceholder
+					}
 					secureTextEntry={!showPassword}
 					autoComplete={isSignIn ? "current-password" : "new-password"}
 					textContentType={isSignIn ? "password" : "newPassword"}
@@ -111,7 +111,9 @@ export const AuthCard = () => {
 					trailing={
 						<Pressable
 							accessibilityRole="button"
-							accessibilityLabel={showPassword ? "Hide password" : "Show password"}
+							accessibilityLabel={
+								showPassword ? t.auth.hidePassword : t.auth.showPassword
+							}
 							onPress={() => setShowPassword((prev) => !prev)}
 							className="-mr-3 size-11 items-center justify-center"
 						>
@@ -126,11 +128,11 @@ export const AuthCard = () => {
 
 				{!isSignIn ? (
 					<TextField
-						label="Confirm password"
+						label={t.auth.confirmPassword}
 						icon="checkmark-circle-outline"
 						value={confirmPass}
 						onChangeText={handleFieldChange(setConfirmPass)}
-						placeholder="Type it again"
+						placeholder={t.auth.confirmPlaceholder}
 						secureTextEntry={!showPassword}
 						autoComplete="new-password"
 						textContentType="newPassword"
@@ -157,7 +159,7 @@ export const AuthCard = () => {
 				fullWidth
 				tone="primary"
 				icon={isSignIn ? "arrow-forward" : "person-add-outline"}
-				label={isSignIn ? "Sign in" : "Create account"}
+				label={isSignIn ? t.auth.signIn : t.auth.createAccount}
 				loading={isSubmitting}
 				onPress={handleSubmit}
 			/>
@@ -167,11 +169,12 @@ export const AuthCard = () => {
 
 /** Placeholder card shown while the saved session is being restored. */
 export const AuthLoadingCard = () => {
+	const t = useStrings();
 	return (
 		<Card className="flex-row items-center gap-3">
 			<ActivityIndicator size="small" colorClassName="accent-accent" />
 			<AppText variant="callout" tone="muted">
-				Restoring your session...
+				{t.auth.restoring}
 			</AppText>
 		</Card>
 	);

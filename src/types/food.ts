@@ -54,11 +54,23 @@ export interface UiNotice {
 	autoHideMs?: number;
 }
 
+export type Language = "en" | "bn";
+
 export interface UserPreferences {
 	defaultRole: FoodRole;
+	language: Language;
 	notificationsEnabled: boolean;
 	devPerfMonitorEnabled: boolean;
 }
+
+/** Why sign-in or sign-up failed. The UI turns it into copy in the user's language. */
+export type AuthError =
+	| "missingFields"
+	| "invalidCredentials"
+	| "usernameTooShort"
+	| "passwordTooShort"
+	| "usernameReserved"
+	| "usernameTaken";
 
 export interface UserStats {
 	mealsShared: number;
@@ -68,7 +80,8 @@ export interface UserStats {
 
 export interface ActivityEntry {
 	id: string;
-	label: string;
+	/** Title of the listing it touched, or null if that listing is gone. */
+	title: string | null;
 	timestamp: number;
 	type: MutationType;
 }

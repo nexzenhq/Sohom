@@ -1,6 +1,7 @@
 import { View } from "react-native";
 
 import { Button } from "@/components/ui/Button";
+import { useStrings } from "@/i18n";
 import { cn } from "@/lib/cn";
 import type { FoodListing } from "@/types/food";
 
@@ -25,6 +26,7 @@ export const BroadcastActions = ({
 	onRenew,
 	onStartNew,
 }: BroadcastActionsProps) => {
+	const t = useStrings();
 	const size = compact ? "compact" : "default";
 	const buttonClass = compact ? undefined : "flex-1";
 	const rowClass = cn("flex-row gap-2", compact && "flex-wrap");
@@ -37,7 +39,7 @@ export const BroadcastActions = ({
 					className={buttonClass}
 					tone="primary"
 					icon="refresh"
-					label="Renew 1 hr"
+					label={t.broadcast.renew}
 					disabled={isBusy}
 					onPress={onRenew}
 				/>
@@ -45,7 +47,7 @@ export const BroadcastActions = ({
 					size={size}
 					className={buttonClass}
 					icon="add"
-					label="Share new"
+					label={t.broadcast.shareNew}
 					disabled={isBusy}
 					onPress={onStartNew}
 				/>
@@ -60,7 +62,7 @@ export const BroadcastActions = ({
 				size={size}
 				className={buttonClass}
 				icon={isPaused ? "play" : "pause"}
-				label={isPaused ? "Resume" : "Pause"}
+				label={isPaused ? t.broadcast.resume : t.broadcast.pause}
 				disabled={isBusy}
 				onPress={onTogglePause}
 			/>
@@ -68,7 +70,7 @@ export const BroadcastActions = ({
 				size={size}
 				className={buttonClass}
 				icon="time-outline"
-				label="+30 min"
+				label={t.broadcast.extend}
 				disabled={isBusy}
 				onPress={onExtend}
 			/>

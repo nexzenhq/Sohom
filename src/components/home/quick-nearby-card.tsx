@@ -4,10 +4,9 @@ import { AppText } from "@/components/ui/AppText";
 import { Card } from "@/components/ui/Card";
 import { ChipGroup } from "@/components/ui/Chip";
 import { ListRow } from "@/components/ui/ListRow";
+import { useStrings } from "@/i18n";
 import { RADIUS_OPTIONS_KM } from "@/stores/radius-store";
 import type { FoodListing } from "@/types/food";
-
-const RADIUS_CHIPS = RADIUS_OPTIONS_KM.map((km) => ({ value: km, label: `${km} km` }));
 
 interface QuickNearbyCardProps {
 	listings: FoodListing[];
@@ -25,10 +24,13 @@ export const QuickNearbyCard = ({
 	onRadiusChange,
 	onOpenListing,
 }: QuickNearbyCardProps) => {
+	const t = useStrings();
+	const radiusChips = RADIUS_OPTIONS_KM.map((km) => ({ value: km, label: t.km(km) }));
+
 	return (
 		<Card className="gap-2.5 p-4">
-			<AppText variant="headline">Nearby meals</AppText>
-			<ChipGroup options={RADIUS_CHIPS} value={radiusKm} onChange={onRadiusChange} />
+			<AppText variant="headline">{t.nearby.title}</AppText>
+			<ChipGroup options={radiusChips} value={radiusKm} onChange={onRadiusChange} />
 
 			{listings.length === 0 ? (
 				<View className="flex-row items-center gap-3 py-2">
@@ -36,9 +38,7 @@ export const QuickNearbyCard = ({
 						<ActivityIndicator size="small" colorClassName="accent-accent" />
 					) : null}
 					<AppText variant="caption" tone="muted" className="flex-1">
-						{isLocating
-							? "Finding your location..."
-							: `No meals within ${radiusKm} km right now. Try a wider radius.`}
+						{isLocating ? t.nearby.finding : t.nearby.empty(radiusKm)}
 					</AppText>
 				</View>
 			) : (
@@ -50,9 +50,9 @@ export const QuickNearbyCard = ({
 							title={item.title}
 							subtitle={`${
 								item.distanceKm !== undefined
-									? `${item.distanceKm.toFixed(1)} km away`
-									: "Nearby"
-							} · ${item.remainingServings} left`}
+									? t.kmAway(item.distanceKm.toFixed(1))
+									: t.common.nearby
+							} · ${t.left(item.remainingServings)}`}
 							onPress={() => onOpenListing(item)}
 						/>
 					))}

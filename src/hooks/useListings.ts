@@ -7,6 +7,7 @@ import {
 } from "@tanstack/react-query";
 import { useCallback } from "react";
 
+import { useStrings } from "@/i18n";
 import { CreateBroadcastInput, isLive, listingsRepository } from "@/services/listings";
 import { useLocationStore } from "@/stores/location-store";
 import { useNoticeStore } from "@/stores/notice-store";
@@ -66,6 +67,7 @@ const listingKeys = {
  */
 export const useListings = () => {
 	const queryClient = useQueryClient();
+	const t = useStrings();
 	const username = useSessionStore(selectUsername);
 	const showNotice = useNoticeStore((s) => s.showNotice);
 	const coords = useLocationStore((s) => s.coords);
@@ -118,14 +120,14 @@ export const useListings = () => {
 		...mutationDefaults,
 		mutationFn: (input: CreateBroadcastInput) =>
 			listingsRepository.createBroadcast(input),
-		onSuccess: (created) => showNotice("success", `Broadcast live: ${created.title}`),
+		onSuccess: (created) => showNotice("success", t.notice.broadcastLive(created.title)),
 	});
 
 	const extendMutation = useMutation({
 		...mutationDefaults,
 		mutationFn: (id: string) => listingsRepository.extendBroadcast(id),
 		onSuccess: (updated) => {
-			if (updated) showNotice("info", "Broadcast extended by 30 minutes.");
+			if (updated) showNotice("info", t.notice.extended);
 		},
 	});
 
@@ -133,8 +135,8 @@ export const useListings = () => {
 		...mutationDefaults,
 		mutationFn: (id: string) => listingsRepository.renewBroadcast(id),
 		onSuccess: (updated) => {
-			if (updated) showNotice("success", "Broadcast renewed for 1 hour.");
-			else showNotice("warning", "Too late to renew. Share a fresh meal instead.");
+			if (updated) showNotice("success", t.notice.renewed);
+			else showNotice("warning", t.notice.tooLateToRenew);
 		},
 	});
 
@@ -143,8 +145,7 @@ export const useListings = () => {
 		mutationFn: ({ id, paused }: { id: string; paused: boolean }) =>
 			listingsRepository.setBroadcastPaused(id, paused),
 		onSuccess: (updated, { paused }) => {
-			if (updated)
-				showNotice("info", paused ? "Broadcast paused." : "Broadcast resumed.");
+			if (updated) showNotice("info", paused ? t.notice.paused : t.notice.resumed);
 		},
 	});
 
@@ -154,9 +155,9 @@ export const useListings = () => {
 			listingsRepository.claimListing(id, claimerName),
 		onSuccess: (updated) => {
 			if (updated) {
-				showNotice("success", `Claimed 1 serving (${updated.remainingServings} left).`);
+				showNotice("success", t.notice.claimed(updated.remainingServings));
 			} else {
-				showNotice("warning", "Listing is no longer available.");
+				showNotice("warning", t.notice.unavailable);
 			}
 		},
 	});
@@ -164,7 +165,7 @@ export const useListings = () => {
 	const resetMutation = useMutation({
 		...mutationDefaults,
 		mutationFn: () => listingsRepository.resetDemoListings(coords),
-		onSuccess: () => showNotice("info", "Cached data cleared and demo listings reset."),
+		onSuccess: () => showNotice("info", t.notice.demoReset),
 	});
 
 	const isBusy = useIsMutating({ mutationKey: listingKeys.all }) > 0;

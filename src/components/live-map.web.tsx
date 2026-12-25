@@ -7,11 +7,10 @@ import { ChipGroup } from "@/components/ui/Chip";
 import { IconButton } from "@/components/ui/IconButton";
 import { RoleScope } from "@/components/ui/Screen";
 import { RADIUS_OPTIONS_KM, useListings } from "@/hooks/useListings";
-import { ROLE_THEMES, roleKey } from "@/lib/design-tokens";
+import { useStrings } from "@/i18n";
+import { roleKey } from "@/lib/design-tokens";
 import { useLocationStore } from "@/stores/location-store";
 import { useSessionStore } from "@/stores/session-store";
-
-const RADIUS_CHIPS = RADIUS_OPTIONS_KM.map((km) => ({ value: km, label: `${km} km` }));
 
 export interface LiveMapViewProps {
 	initialListingId?: string;
@@ -21,11 +20,13 @@ export interface LiveMapViewProps {
 /** Web fallback: an embedded OSM iframe plus location and radius info. */
 export const LiveMapView = ({ initialMode }: LiveMapViewProps) => {
 	const router = useRouter();
+	const t = useStrings();
 	const role = useSessionStore((s) => s.role);
 	const activeRole =
 		initialMode === "looking" || initialMode === "serving" ? initialMode : role;
 	const location = useLocationStore();
 	const { listings, radiusKm, setRadiusKm } = useListings();
+	const radiusChips = RADIUS_OPTIONS_KM.map((km) => ({ value: km, label: t.km(km) }));
 
 	const lat = location.coords?.latitude ?? 23.8103;
 	const lng = location.coords?.longitude ?? 90.4125;
@@ -37,11 +38,11 @@ export const LiveMapView = ({ initialMode }: LiveMapViewProps) => {
 				<View className="flex-row items-center gap-3">
 					<IconButton
 						icon="chevron-back"
-						accessibilityLabel="Go back"
+						accessibilityLabel={t.common.goBack}
 						variant="card"
 						onPress={() => router.back()}
 					/>
-					<AppText variant="headline">{ROLE_THEMES[roleKey(activeRole)].label}</AppText>
+					<AppText variant="headline">{t.role[roleKey(activeRole)]}</AppText>
 				</View>
 				<View className="flex-1 overflow-hidden rounded-[28px] border border-border">
 					<iframe
@@ -53,12 +54,12 @@ export const LiveMapView = ({ initialMode }: LiveMapViewProps) => {
 				<Card className="gap-3">
 					<AppText variant="callout" tone="muted">
 						{location.permission === "denied"
-							? "Location is blocked in this browser."
+							? t.map.webBlocked
 							: location.isLoading
-								? "Finding your location..."
-								: `${listings.length} meals within ${radiusKm} km`}
+								? t.nearby.finding
+								: t.map.webMealsWithin(listings.length, radiusKm)}
 					</AppText>
-					<ChipGroup options={RADIUS_CHIPS} value={radiusKm} onChange={setRadiusKm} />
+					<ChipGroup options={radiusChips} value={radiusKm} onChange={setRadiusKm} />
 				</Card>
 			</View>
 		</RoleScope>

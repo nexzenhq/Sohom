@@ -16,22 +16,24 @@ import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { StatRow } from "@/components/ui/StatRow";
 import { Icon } from "@/components/ui/styled";
 import { RADIUS_OPTIONS_KM, useListings } from "@/hooks/useListings";
-import { ROLE_THEMES, roleKey } from "@/lib/design-tokens";
+import { useStrings } from "@/i18n";
+import { roleKey } from "@/lib/design-tokens";
 import { useNoticeStore } from "@/stores/notice-store";
 import { usePreferencesStore } from "@/stores/preferences-store";
 import { selectAvatarUri, selectUsername, useSessionStore } from "@/stores/session-store";
-import type { FoodRole } from "@/types/food";
+import type { FoodRole, Language } from "@/types/food";
 
-const DEFAULT_ROLE_OPTIONS = [
-	{ value: "none", label: "Ask me" },
-	{ value: "looking", label: "Looking" },
-	{ value: "serving", label: "Serving" },
+type DefaultRoleOption = "none" | "looking" | "serving";
+
+// Each name is written in its own language, so it's findable whichever is active.
+const LANGUAGE_OPTIONS = [
+	{ value: "en", label: "English" },
+	{ value: "bn", label: "বাংলা" },
 ] as const;
-
-const RADIUS_CHIPS = RADIUS_OPTIONS_KM.map((km) => ({ value: km, label: `${km} km` }));
 
 const ProfileScreen = () => {
 	const router = useRouter();
+	const t = useStrings();
 	const isAuthenticated = useSessionStore((s) => s.session !== null);
 	const username = useSessionStore(selectUsername);
 	const avatarUri = useSessionStore(selectAvatarUri);
@@ -41,11 +43,19 @@ const ProfileScreen = () => {
 	const defaultRole = usePreferencesStore((s) => s.defaultRole);
 	const notificationsEnabled = usePreferencesStore((s) => s.notificationsEnabled);
 	const devPerfMonitorEnabled = usePreferencesStore((s) => s.devPerfMonitorEnabled);
+	const language = usePreferencesStore((s) => s.language);
 	const updatePreferences = usePreferencesStore((s) => s.updatePreferences);
 	const showNotice = useNoticeStore((s) => s.showNotice);
 
 	const { stats, isBusy, radiusKm, setRadiusKm, refresh, resetDemoListings } =
 		useListings();
+
+	const defaultRoleOptions = [
+		{ value: "none", label: t.profile.askMe },
+		{ value: "looking", label: t.profile.looking },
+		{ value: "serving", label: t.profile.serving },
+	] as const;
+	const radiusChips = RADIUS_OPTIONS_KM.map((km) => ({ value: km, label: t.km(km) }));
 
 	useFocusEffect(
 		useCallback(() => {
@@ -56,7 +66,7 @@ const ProfileScreen = () => {
 	const handlePickPhoto = async () => {
 		const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
 		if (!perm.granted) {
-			showNotice("warning", "Allow photo access to set a profile picture.");
+			showNotice("warning", t.notice.photoAccess);
 			return;
 		}
 
@@ -69,20 +79,22 @@ const ProfileScreen = () => {
 
 		if (!result.canceled && result.assets[0]?.uri) {
 			setAvatarUri(result.assets[0].uri);
-			showNotice("success", "Profile picture updated.");
+			showNotice("success", t.notice.photoUpdated);
 		}
 	};
 
 	const handleRemovePhoto = () => {
 		setAvatarUri(null);
-		showNotice("info", "Profile picture removed.");
+		showNotice("info", t.notice.photoRemoved);
 	};
 
-	const handleDefaultRole = (next: (typeof DEFAULT_ROLE_OPTIONS)[number]["value"]) => {
+	const handleDefaultRole = (next: DefaultRoleOption) => {
 		const nextRole: FoodRole = next === "none" ? null : next;
 		updatePreferences({ defaultRole: nextRole });
-		showNotice("info", "Default mode saved.");
+		showNotice("info", t.notice.defaultModeSaved);
 	};
+
+	const handleLanguage = (next: Language) => updatePreferences({ language: next });
 
 	const handleSignOut = () => {
 		logout();
@@ -93,11 +105,11 @@ const ProfileScreen = () => {
 		<View className="min-h-11 flex-row items-center gap-3">
 			<IconButton
 				icon="chevron-back"
-				accessibilityLabel="Go back"
+				accessibilityLabel={t.common.goBack}
 				variant="card"
 				onPress={() => router.back()}
 			/>
-			<AppText variant="headline">Profile</AppText>
+			<AppText variant="headline">{t.profile.title}</AppText>
 		</View>
 	);
 
@@ -106,14 +118,14 @@ const ProfileScreen = () => {
 			<Screen role="none">
 				{header}
 				<Card className="mt-10 gap-4">
-					<AppText variant="title">You're signed out</AppText>
+					<AppText variant="title">{t.profile.signedOut}</AppText>
 					<AppText variant="callout" tone="muted">
-						Sign in on the home screen to manage your photo and preferences.
+						{t.profile.signedOutHint}
 					</AppText>
 					<Button
 						tone="primary"
 						icon="log-in-outline"
-						label="Go to sign in"
+						label={t.profile.goToSignIn}
 						onPress={() => router.replace("/" as Href)}
 					/>
 				</Card>
@@ -128,7 +140,7 @@ const ProfileScreen = () => {
 			<View className="items-center gap-3 pt-6 pb-4">
 				<Pressable
 					accessibilityRole="button"
-					accessibilityLabel={avatarUri ? "Change profile photo" : "Add profile photo"}
+					accessibilityLabel={avatarUri ? t.profile.changePhoto : t.profile.addPhoto}
 					onPress={handlePickPhoto}
 					className="active:opacity-80"
 				>
@@ -138,12 +150,12 @@ const ProfileScreen = () => {
 					</View>
 				</Pressable>
 				<AppText variant="title">{username}</AppText>
-				<Badge label={ROLE_THEMES[roleKey(role)].label} tone="accent" dot />
+				<Badge label={t.role[roleKey(role)]} tone="accent" dot />
 				{avatarUri ? (
 					<Button
 						size="compact"
 						tone="ghost"
-						label="Remove photo"
+						label={t.profile.removePhoto}
 						onPress={handleRemovePhoto}
 					/>
 				) : null}
@@ -152,22 +164,33 @@ const ProfileScreen = () => {
 			<Card>
 				<StatRow
 					stats={[
-						{ label: "Meals shared", value: stats.mealsShared },
-						{ label: "Claimed", value: stats.servingsClaimed },
-						{ label: "Live now", value: stats.activeBroadcasts },
+						{ label: t.profile.mealsShared, value: t.num(stats.mealsShared) },
+						{ label: t.profile.claimed, value: t.num(stats.servingsClaimed) },
+						{ label: t.profile.liveNow, value: t.num(stats.activeBroadcasts) },
 					]}
 				/>
 			</Card>
 
 			<Card className="gap-5">
-				<AppText variant="headline">Preferences</AppText>
+				<AppText variant="headline">{t.profile.preferences}</AppText>
 
 				<View className="gap-2.5">
 					<AppText variant="label" tone="muted">
-						Start in this mode
+						{t.language.title}
 					</AppText>
 					<SegmentedControl
-						options={DEFAULT_ROLE_OPTIONS}
+						options={LANGUAGE_OPTIONS}
+						value={language}
+						onChange={handleLanguage}
+					/>
+				</View>
+
+				<View className="gap-2.5">
+					<AppText variant="label" tone="muted">
+						{t.profile.startMode}
+					</AppText>
+					<SegmentedControl
+						options={defaultRoleOptions}
 						value={defaultRole ?? "none"}
 						onChange={handleDefaultRole}
 					/>
@@ -175,22 +198,22 @@ const ProfileScreen = () => {
 
 				<View className="gap-2.5">
 					<AppText variant="label" tone="muted">
-						Search radius
+						{t.profile.searchRadius}
 					</AppText>
 					<ChipGroup
-						options={RADIUS_CHIPS}
+						options={radiusChips}
 						value={radiusKm}
 						onChange={(km) => {
 							setRadiusKm(km);
-							showNotice("info", `Search radius set to ${km} km.`);
+							showNotice("info", t.notice.radiusSet(km));
 						}}
 					/>
 				</View>
 
 				<SwitchRow
 					icon="notifications-outline"
-					title="In-app notices"
-					subtitle="Short messages after actions"
+					title={t.profile.notices}
+					subtitle={t.profile.noticesHint}
 					value={notificationsEnabled}
 					onValueChange={(val) => updatePreferences({ notificationsEnabled: val })}
 				/>
@@ -198,8 +221,8 @@ const ProfileScreen = () => {
 				{__DEV__ ? (
 					<SwitchRow
 						icon="speedometer-outline"
-						title="Map perf monitor"
-						subtitle="Dev only: shows WebView sync stats"
+						title={t.profile.perfMonitor}
+						subtitle={t.profile.perfMonitorHint}
 						value={devPerfMonitorEnabled}
 						onValueChange={(val) => updatePreferences({ devPerfMonitorEnabled: val })}
 					/>
@@ -207,11 +230,11 @@ const ProfileScreen = () => {
 			</Card>
 
 			<Card className="gap-3">
-				<AppText variant="headline">Account</AppText>
+				<AppText variant="headline">{t.profile.account}</AppText>
 				<Button
 					fullWidth
 					icon="refresh-outline"
-					label="Reset demo listings"
+					label={t.profile.resetDemo}
 					disabled={isBusy}
 					onPress={resetDemoListings}
 				/>
@@ -219,7 +242,7 @@ const ProfileScreen = () => {
 					fullWidth
 					tone="danger"
 					icon="log-out-outline"
-					label="Sign out"
+					label={t.profile.signOut}
 					onPress={handleSignOut}
 				/>
 			</Card>

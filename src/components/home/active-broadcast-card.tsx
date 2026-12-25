@@ -5,13 +5,14 @@ import { AppText } from "@/components/ui/AppText";
 import { Badge, type BadgeTone } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
+import { useStrings } from "@/i18n";
 import type { FoodListing, ListingStatus } from "@/types/food";
 
-const STATUS_BADGE: Record<ListingStatus, { label: string; tone: BadgeTone }> = {
-	active: { label: "Live", tone: "success" },
-	paused: { label: "Paused", tone: "warning" },
-	claimed: { label: "All claimed", tone: "neutral" },
-	expired: { label: "Expired", tone: "danger" },
+const STATUS_TONE: Record<ListingStatus, BadgeTone> = {
+	active: "success",
+	paused: "warning",
+	claimed: "neutral",
+	expired: "danger",
 };
 
 interface ActiveBroadcastCardProps {
@@ -32,16 +33,23 @@ export const ActiveBroadcastCard = ({
 	onRenew,
 	onStart,
 }: ActiveBroadcastCardProps) => {
+	const t = useStrings();
+
 	if (!broadcast) {
 		return (
 			<Card className="gap-3 p-4">
 				<View className="gap-1">
-					<AppText variant="headline">No meal shared yet</AppText>
+					<AppText variant="headline">{t.broadcast.noMealYet}</AppText>
 					<AppText variant="caption" tone="muted">
-						Open the map to broadcast food at your live location.
+						{t.broadcast.noMealHint}
 					</AppText>
 				</View>
-				<Button label="Start sharing" icon="add" tone="primary" onPress={onStart} />
+				<Button
+					label={t.broadcast.startSharing}
+					icon="add"
+					tone="primary"
+					onPress={onStart}
+				/>
 			</Card>
 		);
 	}
@@ -52,11 +60,15 @@ export const ActiveBroadcastCard = ({
 			<View className="flex-row items-start justify-between gap-3">
 				<View className="flex-1 gap-0.5">
 					<AppText variant="label" tone="muted">
-						Your broadcast
+						{t.broadcast.yours}
 					</AppText>
 					<AppText variant="headline">{broadcast.title}</AppText>
 				</View>
-				<Badge {...STATUS_BADGE[broadcast.status]} dot />
+				<Badge
+					label={t.status[broadcast.status]}
+					tone={STATUS_TONE[broadcast.status]}
+					dot
+				/>
 			</View>
 
 			<View className="gap-1.5">
@@ -67,7 +79,7 @@ export const ActiveBroadcastCard = ({
 					/>
 				</View>
 				<AppText variant="caption" tone="muted">
-					{left} of {broadcast.servings} servings left
+					{t.broadcast.servingsLeft(left, broadcast.servings)}
 				</AppText>
 			</View>
 

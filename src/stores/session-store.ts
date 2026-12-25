@@ -4,7 +4,7 @@ import { createJSONStorage, persist } from "zustand/middleware";
 
 import { storage } from "@/services/storage";
 import { usePreferencesStore } from "@/stores/preferences-store";
-import type { AuthSession, FoodRole } from "@/types/food";
+import type { AuthError, AuthSession, FoodRole } from "@/types/food";
 
 /**
  * Demo admin login, read from `.env` (see `.env.example`).
@@ -15,7 +15,7 @@ const ADMIN_USERNAME =
 	process.env.EXPO_PUBLIC_ADMIN_USERNAME?.trim().toLowerCase() || null;
 const ADMIN_PASSWORD = process.env.EXPO_PUBLIC_ADMIN_PASSWORD || null;
 
-type AuthResult = { ok: true } | { ok: false; error: string };
+type AuthResult = { ok: true } | { ok: false; error: AuthError };
 
 interface SessionState {
 	/** False until the saved session has been restored and checked. */
@@ -67,7 +67,7 @@ export const useSessionStore = create<SessionState>()(
 					const normalized = rawUsername.trim().toLowerCase();
 					const password = rawPassword.trim();
 					if (!normalized || !password) {
-						return { ok: false, error: "Please enter both username and password." };
+						return { ok: false, error: "missingFields" };
 					}
 
 					const isAdmin =
@@ -84,7 +84,7 @@ export const useSessionStore = create<SessionState>()(
 						(acc) =>
 							acc.username.toLowerCase() === normalized && acc.password === password,
 					);
-					if (!matched) return { ok: false, error: "Invalid username or password." };
+					if (!matched) return { ok: false, error: "invalidCredentials" };
 					signIn(matched.username);
 					return { ok: true };
 				},
@@ -94,21 +94,21 @@ export const useSessionStore = create<SessionState>()(
 					const normalized = username.toLowerCase();
 					const password = rawPassword.trim();
 					if (!username || !password) {
-						return { ok: false, error: "Please enter a username and password." };
+						return { ok: false, error: "missingFields" };
 					}
 					if (username.length < 3) {
-						return { ok: false, error: "Username must be at least 3 characters." };
+						return { ok: false, error: "usernameTooShort" };
 					}
 					if (password.length < 4) {
-						return { ok: false, error: "Password must be at least 4 characters." };
+						return { ok: false, error: "passwordTooShort" };
 					}
 					if (normalized === ADMIN_USERNAME) {
-						return { ok: false, error: "That username is reserved." };
+						return { ok: false, error: "usernameReserved" };
 					}
 
 					const accounts = await storage.getAccounts();
 					if (accounts.some((acc) => acc.username.toLowerCase() === normalized)) {
-						return { ok: false, error: "An account with that username already exists." };
+						return { ok: false, error: "usernameTaken" };
 					}
 
 					await storage.saveAccount({ username, password, createdAt: Date.now() });

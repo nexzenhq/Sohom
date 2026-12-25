@@ -23,14 +23,13 @@ export interface RoleTheme {
 	accent: string;
 	/** Top-to-bottom stops for the hero glow behind each screen. */
 	glow: readonly [string, string];
-	label: string;
 }
 
-/** Each role gets its own color so it's obvious which mode you're in. */
+/** Each role gets its own color so it's obvious which mode you're in. Labels live in `@/i18n`. */
 export const ROLE_THEMES: Record<RoleKey, RoleTheme> = {
-	none: { accent: "#b9a3ff", glow: ["#6b3fd4", "#2a1760"], label: "No role yet" },
-	looking: { accent: "#5eead4", glow: ["#0f8f7e", "#0a3a36"], label: "Looking for food" },
-	serving: { accent: "#fdba74", glow: ["#d9682a", "#5a2410"], label: "Serving food" },
+	none: { accent: "#b9a3ff", glow: ["#6b3fd4", "#2a1760"] },
+	looking: { accent: "#5eead4", glow: ["#0f8f7e", "#0a3a36"] },
+	serving: { accent: "#fdba74", glow: ["#d9682a", "#5a2410"] },
 };
 
 export const roleKey = (role: FoodRole): RoleKey => role ?? "none";

@@ -11,20 +11,17 @@ import { Card } from "@/components/ui/Card";
 import { SectionHeader } from "@/components/ui/SectionHeader";
 import { StatRow } from "@/components/ui/StatRow";
 import { useListings } from "@/hooks/useListings";
+import { useStrings } from "@/i18n";
+import { roleKey } from "@/lib/design-tokens";
 import { isLive } from "@/services/listings";
 import { useLocationStore } from "@/stores/location-store";
 import { selectUsername, useSessionStore } from "@/stores/session-store";
-import type { FoodRole, Role } from "@/types/food";
-
-const HERO_LINE: Record<NonNullable<FoodRole> | "none", string> = {
-	none: "What's the plan today?",
-	looking: "Hungry? Food is nearby.",
-	serving: "Ready to share a meal?",
-};
+import type { Role } from "@/types/food";
 
 /** Signed-in home view. Wires listings, location and navigation into the presentational cards. */
 export const Dashboard = () => {
 	const router = useRouter();
+	const t = useStrings();
 	const role = useSessionStore((s) => s.role);
 	const setRole = useSessionStore((s) => s.setRole);
 	const username = useSessionStore(selectUsername);
@@ -72,14 +69,14 @@ export const Dashboard = () => {
 	return (
 		<View className="gap-3">
 			<Hero
-				lead="Hello"
-				highlight={username ?? "there"}
-				line={HERO_LINE[role ?? "none"]}
+				lead={t.home.hello}
+				highlight={username ?? t.home.there}
+				line={t.home.heroLine[roleKey(role)]}
 				className="pt-2 pb-2"
 			/>
 
 			<View className="gap-2">
-				<SectionHeader title="Choose a mode" />
+				<SectionHeader title={t.home.chooseMode} />
 				<View className="flex-row gap-3">
 					<RoleTile
 						role="looking"
@@ -99,15 +96,16 @@ export const Dashboard = () => {
 			<Card className="px-4 py-3.5">
 				<StatRow
 					stats={[
-						{ label: "Meals nearby", value: nearbyMealCount },
+						{ label: t.home.mealsNearby, value: t.num(nearbyMealCount) },
 						{
-							label: "You're sharing",
-							value:
+							label: t.home.youreSharing,
+							value: t.num(
 								currentBroadcast && isLive(currentBroadcast)
 									? currentBroadcast.remainingServings
 									: 0,
+							),
 						},
-						{ label: "Claimed", value: stats.servingsClaimed },
+						{ label: t.home.claimed, value: t.num(stats.servingsClaimed) },
 					]}
 				/>
 			</Card>

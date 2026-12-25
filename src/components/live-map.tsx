@@ -12,6 +12,7 @@ import { ChipGroup } from "@/components/ui/Chip";
 import { IconButton } from "@/components/ui/IconButton";
 import { RoleScope } from "@/components/ui/Screen";
 import { RADIUS_OPTIONS_KM, useListings } from "@/hooks/useListings";
+import { useStrings } from "@/i18n";
 import { COLORS, ROLE_THEMES, roleKey } from "@/lib/design-tokens";
 import { cn } from "@/lib/cn";
 import { useLocationStore } from "@/stores/location-store";
@@ -31,7 +32,6 @@ const OsmWebView = WebView as unknown as React.ComponentType<
 const DEFAULT_LAT = 23.8103;
 const DEFAULT_LNG = 90.4125;
 const SYNC_THROTTLE_MS = 1200;
-const RADIUS_CHIPS = RADIUS_OPTIONS_KM.map((km) => ({ value: km, label: `${km} km` }));
 
 /** Pin colors used inside the Leaflet page. */
 const PIN_COLORS = {
@@ -104,7 +104,8 @@ const buildLeafletHtml = (initialLat: number, initialLng: number) => {
       var role = payload.role || '';
       var username = payload.username || '';
       var userColor = PIN_COLORS[role] || PIN_COLORS.none;
-      var roleLabel = role === 'serving' ? 'Serving Food' : (role === 'looking' ? 'Looking for Food' : 'Live GPS');
+      var labels = payload.labels || {};
+      var roleLabel = (role && labels.roles[role]) || labels.liveGps;
 
       if (!userMarker) {
         userMarker = L.marker([lat, lng], { icon: createPin(userColor, 20) }).addTo(map);
@@ -112,7 +113,7 @@ const buildLeafletHtml = (initialLat: number, initialLng: number) => {
         userMarker.setLatLng([lat, lng]);
         userMarker.setIcon(createPin(userColor, 20));
       }
-      userMarker.bindPopup((username ? username + ' (You)' : 'Your Live Location') + ' - ' + roleLabel);
+      userMarker.bindPopup((username ? username + ' ' + labels.you : labels.yourLocation) + ' - ' + roleLabel);
 
       var radius = Math.max(accuracy, 35);
       if (!accuracyCircle) {
@@ -166,6 +167,7 @@ export interface LiveMapViewProps {
 export const LiveMapView = ({ initialListingId, initialMode }: LiveMapViewProps) => {
 	const router = useRouter();
 	const insets = useSafeAreaInsets();
+	const t = useStrings();
 	const webViewRef = useRef<WebViewHandle | null>(null);
 	const role = useSessionStore((s) => s.role);
 	const username = useSessionStore(selectUsername);
@@ -187,6 +189,7 @@ export const LiveMapView = ({ initialListingId, initialMode }: LiveMapViewProps)
 		togglePauseBroadcast,
 		claimListing,
 	} = useListings();
+	const radiusChips = RADIUS_OPTIONS_KM.map((km) => ({ value: km, label: t.km(km) }));
 
 	const [webReady, setWebReady] = useState(false);
 	const [selectedListingId, setSelectedListingId] = useState<string | null>(
@@ -235,6 +238,13 @@ export const LiveMapView = ({ initialListingId, initialMode }: LiveMapViewProps)
 				status: item.status,
 				serverName: item.serverName,
 			})),
+			// Popup copy for the Leaflet page, in the user's language.
+			labels: {
+				roles: { looking: t.role.looking, serving: t.role.serving },
+				you: t.map.you,
+				yourLocation: t.map.yourLocation,
+				liveGps: t.map.liveGps,
+			},
 		};
 		const serialized = JSON.stringify(payload);
 		webViewRef.current?.injectJavaScript(
@@ -246,7 +256,7 @@ export const LiveMapView = ({ initialListingId, initialMode }: LiveMapViewProps)
 			setSyncCount((c) => c + 1);
 			setLastSyncAt(now);
 		}
-	}, [webReady, location.coords, activeRole, username, listings]);
+	}, [webReady, location.coords, activeRole, username, listings, t]);
 
 	// oxlint-disable-next-line sohom/no-unreasoned-state-sync -- pushes location and listings into the Leaflet WebView, throttled
 	useEffect(() => {
@@ -297,7 +307,7 @@ export const LiveMapView = ({ initialListingId, initialMode }: LiveMapViewProps)
 
 	const handleQuickBroadcast = async () => {
 		if (!location.coords) {
-			showNotice("warning", "Waiting for live GPS before broadcasting.");
+			showNotice("warning", t.notice.waitingForGps);
 			return;
 		}
 		const created = await createBroadcast({
@@ -312,12 +322,12 @@ export const LiveMapView = ({ initialListingId, initialMode }: LiveMapViewProps)
 
 	const permissionDenied = location.permission === "denied";
 	const status = permissionDenied
-		? { label: "Location is off", dot: "bg-danger" }
+		? { label: t.map.locationOff, dot: "bg-danger" }
 		: location.isStale
-			? { label: "GPS signal is weak", dot: "bg-warning" }
+			? { label: t.map.weakGps, dot: "bg-warning" }
 			: location.isLoading
-				? { label: "Finding you...", dot: "bg-subtle" }
-				: { label: "Live location", dot: "bg-success" };
+				? { label: t.map.finding, dot: "bg-subtle" }
+				: { label: t.map.live, dot: "bg-success" };
 	const showServingControls = !selectedListing && activeRole === "serving";
 
 	return (
@@ -341,7 +351,7 @@ export const LiveMapView = ({ initialListingId, initialMode }: LiveMapViewProps)
 					<View className="flex-row items-center gap-2">
 						<IconButton
 							icon="chevron-back"
-							accessibilityLabel="Go back"
+							accessibilityLabel={t.common.goBack}
 							variant="card"
 							onPress={() => router.back()}
 						/>
@@ -363,7 +373,7 @@ export const LiveMapView = ({ initialListingId, initialMode }: LiveMapViewProps)
 						{__DEV__ ? (
 							<IconButton
 								icon="speedometer-outline"
-								accessibilityLabel="Toggle perf monitor"
+								accessibilityLabel={t.map.togglePerf}
 								variant="card"
 								onPress={() => setShowPerfMonitor((v) => !v)}
 							/>
@@ -372,9 +382,9 @@ export const LiveMapView = ({ initialListingId, initialMode }: LiveMapViewProps)
 
 					{location.coords ? (
 						<View className="flex-row items-center gap-2 self-start rounded-full border border-border bg-card pr-4 pl-1.5">
-							<ChipGroup options={RADIUS_CHIPS} value={radiusKm} onChange={setRadiusKm} />
+							<ChipGroup options={radiusChips} value={radiusKm} onChange={setRadiusKm} />
 							<AppText variant="caption" tone="muted">
-								{listings.length} nearby
+								{t.map.nearbyCount(listings.length)}
 							</AppText>
 						</View>
 					) : null}
@@ -383,19 +393,19 @@ export const LiveMapView = ({ initialListingId, initialMode }: LiveMapViewProps)
 						<Card className="flex-row items-center gap-3 py-4">
 							<ActivityIndicator size="small" colorClassName="accent-accent" />
 							<AppText variant="callout" tone="muted">
-								Loading the map and your location...
+								{t.map.loading}
 							</AppText>
 						</Card>
 					) : permissionDenied ? (
 						<Card className="gap-3">
-							<AppText variant="headline">Location is off</AppText>
+							<AppText variant="headline">{t.map.locationOff}</AppText>
 							<AppText variant="caption" tone="muted">
-								Allow location access to see meals around you.
+								{t.map.locationOffHint}
 							</AppText>
 							<Button
 								tone="primary"
 								icon="navigate"
-								label="Allow location"
+								label={t.map.allowLocation}
 								onPress={location.retry}
 							/>
 						</Card>
@@ -420,7 +430,7 @@ export const LiveMapView = ({ initialListingId, initialMode }: LiveMapViewProps)
 				>
 					<IconButton
 						icon="locate"
-						accessibilityLabel="Center on my location"
+						accessibilityLabel={t.map.centerOnMe}
 						variant="card"
 						size="large"
 						onPress={handleRecenter}
@@ -433,16 +443,21 @@ export const LiveMapView = ({ initialListingId, initialMode }: LiveMapViewProps)
 								<View className="flex-1 gap-1">
 									<AppText variant="headline">{selectedListing.title}</AppText>
 									<AppText variant="caption" tone="muted">
-										by {selectedListing.serverName} ·{" "}
-										{selectedListing.distanceKm !== undefined
-											? `${selectedListing.distanceKm.toFixed(1)} km away`
-											: "nearby"}{" "}
-										· {selectedListing.remainingServings}/{selectedListing.servings} left
+										{[
+											t.map.by(selectedListing.serverName),
+											selectedListing.distanceKm !== undefined
+												? t.kmAway(selectedListing.distanceKm.toFixed(1))
+												: t.common.nearby,
+											t.map.portions(
+												selectedListing.remainingServings,
+												selectedListing.servings,
+											),
+										].join(" · ")}
 									</AppText>
 								</View>
 								<IconButton
 									icon="close"
-									accessibilityLabel="Close"
+									accessibilityLabel={t.common.close}
 									onPress={() => setSelectedListingId(null)}
 								/>
 							</View>
@@ -472,9 +487,7 @@ export const LiveMapView = ({ initialListingId, initialMode }: LiveMapViewProps)
 									tone="primary"
 									icon="hand-left-outline"
 									label={
-										selectedListing.status === "active"
-											? "Claim 1 serving"
-											: "Not available"
+										selectedListing.status === "active" ? t.map.claim : t.map.notAvailable
 									}
 									disabled={isBusy || selectedListing.status !== "active"}
 									onPress={() => claimListing(selectedListing.id, username ?? "guest")}
@@ -487,12 +500,16 @@ export const LiveMapView = ({ initialListingId, initialMode }: LiveMapViewProps)
 						<Card className="gap-4">
 							<View className="gap-1">
 								<AppText variant="headline">
-									{currentBroadcast ? currentBroadcast.title : "Share a meal here"}
+									{currentBroadcast ? currentBroadcast.title : t.map.shareHere}
 								</AppText>
 								<AppText variant="caption" tone="muted">
 									{currentBroadcast
-										? `${currentBroadcast.remainingServings}/${currentBroadcast.servings} servings · ${currentBroadcast.status}`
-										: "Broadcast 5 servings at your live location."}
+										? t.map.summary(
+												currentBroadcast.remainingServings,
+												currentBroadcast.servings,
+												t.status[currentBroadcast.status],
+											)
+										: t.map.shareHereHint}
 								</AppText>
 							</View>
 							{currentBroadcast ? (
@@ -514,7 +531,7 @@ export const LiveMapView = ({ initialListingId, initialMode }: LiveMapViewProps)
 									fullWidth
 									tone="primary"
 									icon="radio-outline"
-									label="Start broadcast"
+									label={t.map.startBroadcast}
 									loading={isBusy}
 									onPress={handleQuickBroadcast}
 								/>

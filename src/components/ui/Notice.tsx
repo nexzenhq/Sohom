@@ -1,5 +1,6 @@
 import { Pressable, View } from "react-native";
 
+import { useStrings } from "@/i18n";
 import type { NoticeLevel, UiNotice } from "@/types/food";
 
 import { AppText } from "./AppText";
@@ -19,6 +20,7 @@ export interface NoticeProps {
 
 /** Toast-style status message with a dismiss button. */
 export const Notice = ({ notice, onDismiss }: NoticeProps) => {
+	const t = useStrings();
 	const level = LEVELS[notice.level];
 	return (
 		<View
@@ -31,7 +33,7 @@ export const Notice = ({ notice, onDismiss }: NoticeProps) => {
 			</AppText>
 			<Pressable
 				accessibilityRole="button"
-				accessibilityLabel="Dismiss"
+				accessibilityLabel={t.common.dismiss}
 				onPress={onDismiss}
 				hitSlop={8}
 				className="size-8 items-center justify-center rounded-full active:bg-well"

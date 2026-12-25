@@ -194,59 +194,15 @@ class LocalListingsRepository implements ListingsRepository {
 		]);
 		const titleById = new Map(allListings.map((l) => [l.id, l.title]));
 
-		const formatMutation = (m: QueuedMutation): ActivityEntry => {
-			const listingId = String(m.payload.listingId ?? "");
-			const title = titleById.get(listingId) ?? "Food drop";
-			switch (m.type) {
-				case "create":
-					return {
-						id: m.id,
-						type: m.type,
-						timestamp: m.createdAt,
-						label: `Broadcasted: ${title}`,
-					};
-				case "extend":
-					return {
-						id: m.id,
-						type: m.type,
-						timestamp: m.createdAt,
-						label: `Extended +30m: ${title}`,
-					};
-				case "renew":
-					return {
-						id: m.id,
-						type: m.type,
-						timestamp: m.createdAt,
-						label: `Renewed for 1 hr: ${title}`,
-					};
-				case "pause":
-					return {
-						id: m.id,
-						type: m.type,
-						timestamp: m.createdAt,
-						label: `Paused: ${title}`,
-					};
-				case "resume":
-					return {
-						id: m.id,
-						type: m.type,
-						timestamp: m.createdAt,
-						label: `Resumed: ${title}`,
-					};
-				case "claim":
-					return {
-						id: m.id,
-						type: m.type,
-						timestamp: m.createdAt,
-						label: `Claimed 1 serving: ${title}`,
-					};
-			}
-		};
-
 		return [...mutations]
 			.sort((a, b) => b.createdAt - a.createdAt)
 			.slice(0, limit)
-			.map(formatMutation);
+			.map((m) => ({
+				id: m.id,
+				type: m.type,
+				timestamp: m.createdAt,
+				title: titleById.get(String(m.payload.listingId ?? "")) ?? null,
+			}));
 	}
 
 	async resetDemoListings(origin?: GeoPoint | null): Promise<FoodListing[]> {

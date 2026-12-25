@@ -4,6 +4,7 @@ import { View } from "react-native";
 import { AppText } from "@/components/ui/AppText";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
+import { getStrings } from "@/i18n";
 
 interface ErrorBoundaryState {
 	hasError: boolean;
@@ -22,7 +23,7 @@ export class ErrorBoundary extends React.Component<
 	static getDerivedStateFromError(error: Error): ErrorBoundaryState {
 		return {
 			hasError: true,
-			message: error.message || "An unexpected error occurred.",
+			message: error.message || getStrings().error.fallback,
 		};
 	}
 
@@ -32,17 +33,18 @@ export class ErrorBoundary extends React.Component<
 
 	render() {
 		if (this.state.hasError) {
+			const t = getStrings();
 			return (
 				<View className="flex-1 items-center justify-center bg-screen p-6">
 					<Card className="w-full max-w-[380px] gap-3">
-						<AppText variant="title">Something went wrong</AppText>
+						<AppText variant="title">{t.error.title}</AppText>
 						<AppText variant="callout" tone="muted">
 							{this.state.message}
 						</AppText>
 						<Button
 							tone="primary"
 							icon="refresh"
-							label="Try again"
+							label={t.error.retry}
 							onPress={this.handleReset}
 						/>
 					</Card>

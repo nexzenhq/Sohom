@@ -13,6 +13,7 @@ export const usePreferencesStore = create<PreferencesState>()(
 	persist(
 		(set) => ({
 			defaultRole: null,
+			language: "en",
 			notificationsEnabled: true,
 			devPerfMonitorEnabled: false,
 			updatePreferences: (patch) => set(patch),
@@ -20,8 +21,14 @@ export const usePreferencesStore = create<PreferencesState>()(
 		{
 			name: "@food_service/preferences_store",
 			storage: createJSONStorage(() => AsyncStorage),
-			partialize: ({ defaultRole, notificationsEnabled, devPerfMonitorEnabled }) => ({
+			partialize: ({
 				defaultRole,
+				language,
+				notificationsEnabled,
+				devPerfMonitorEnabled,
+			}) => ({
+				defaultRole,
+				language,
 				notificationsEnabled,
 				devPerfMonitorEnabled,
 			}),
