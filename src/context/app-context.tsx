@@ -65,6 +65,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
 	// Restore preferences, then the saved session and role. A session is dropped
 	// if its user no longer exists (account removed or admin disabled in .env).
+	// oxlint-disable-next-line sohom/no-unreasoned-state-sync -- one-time restore from AsyncStorage on mount
 	useEffect(() => {
 		let mounted = true;
 		(async () => {

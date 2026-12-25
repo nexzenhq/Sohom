@@ -1,6 +1,6 @@
 import { useRouter } from "expo-router";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ActivityIndicator, StyleSheet, View } from "react-native";
+import { ActivityIndicator, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { WebView, WebViewMessageEvent, WebViewProps } from "react-native-webview";
 
@@ -58,7 +58,7 @@ function buildLeafletHtml(initialLat: number, initialLng: number) {
     }
     .leaflet-control-attribution {
       font-size: 10px !important;
-      background: rgba(12, 12, 15, 0.72) !important;
+      background: ${COLORS.screen}b8 !important;
       color: ${COLORS.muted} !important;
     }
     .leaflet-control-attribution a {
@@ -87,7 +87,7 @@ function buildLeafletHtml(initialLat: number, initialLng: number) {
       var half = Math.round(s / 2);
       return L.divIcon({
         className: 'custom-pin',
-        html: '<div style="width:' + s + 'px;height:' + s + 'px;border-radius:50%;background:' + color + ';border:3px solid ${COLORS.foreground};box-shadow:0 2px 8px rgba(0,0,0,0.45);"></div>',
+        html: '<div style="width:' + s + 'px;height:' + s + 'px;border-radius:50%;background:' + color + ';border:3px solid ${COLORS.foreground};box-shadow:0 2px 8px ${COLORS.pinShadow};"></div>',
         iconSize: [s, s],
         iconAnchor: [half, half]
       });
@@ -243,6 +243,7 @@ export function LiveMapView({ initialListingId, initialMode }: LiveMapViewProps)
 		}
 	}, [webReady, location.coords, activeRole, username, listings]);
 
+	// oxlint-disable-next-line sohom/no-unreasoned-state-sync -- pushes location and listings into the Leaflet WebView, throttled
 	useEffect(() => {
 		if (!webReady || !location.coords) return;
 		const now = Date.now();
@@ -317,16 +318,18 @@ export function LiveMapView({ initialListingId, initialMode }: LiveMapViewProps)
 	return (
 		<RoleScope role={roleKey(activeRole)}>
 			<View className="flex-1 bg-screen">
-				<OsmWebView
-					ref={webViewRef}
-					source={htmlSource}
-					originWhitelist={["*"]}
-					javaScriptEnabled
-					domStorageEnabled
-					onLoadEnd={() => setWebReady(true)}
-					onMessage={handleWebMessage}
-					style={[StyleSheet.absoluteFill, { backgroundColor: COLORS.screen }]}
-				/>
+				<View className="absolute inset-0">
+					<OsmWebView
+						ref={webViewRef}
+						source={htmlSource}
+						originWhitelist={["*"]}
+						javaScriptEnabled
+						domStorageEnabled
+						onLoadEnd={() => setWebReady(true)}
+						onMessage={handleWebMessage}
+						style={{ flex: 1, backgroundColor: COLORS.screen }}
+					/>
+				</View>
 
 				{/* Top bar: back, live status, radius */}
 				<View className="absolute inset-x-4 gap-2" style={{ top: insets.top + 8 }}>

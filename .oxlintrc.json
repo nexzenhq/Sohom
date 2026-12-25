@@ -1,6 +1,7 @@
 {
 	"$schema": "./node_modules/oxlint/configuration_schema.json",
 	"plugins": ["typescript", "unicorn", "oxc", "react", "import"],
+	"jsPlugins": ["./oxlint-plugin-sohom/index.ts"],
 	"categories": {
 		"correctness": "error"
 	},
@@ -9,8 +10,19 @@
 		"react/react-in-jsx-scope": "off",
 		"react/rules-of-hooks": "error",
 		"react/exhaustive-deps": "error",
-		"react/no-deriving-state-in-effects": "error"
+		"react/no-deriving-state-in-effects": "error",
+		"sohom/no-unreasoned-state-sync": "error",
+		"sohom/require-suppression-reason": "error",
+		"sohom/no-style-escape-hatches": "error"
 	},
+	"overrides": [
+		{
+			"files": ["src/lib/design-tokens.ts", "oxlint-plugin-sohom/**"],
+			"rules": {
+				"sohom/no-style-escape-hatches": "off"
+			}
+		}
+	],
 	"env": {
 		"builtin": true,
 		"browser": true

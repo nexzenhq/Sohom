@@ -1,0 +1,41 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  # One Linux job: verify is fast and does no native builds.
+  check:
+    name: Check
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup
+        uses: ./.github/actions/setup
+
+      # Format, lint (with the sohom plugin), typecheck, unused code and lint-rule tests.
+      - name: Verify
+        run: bun run verify
+
+      # SDK-compatible versions and config problems; needs network for Expo's version data.
+      - name: Expo doctor
+        run: bunx expo-doctor
+
+      # Catches Metro, Uniwind and import errors that typecheck misses.
+      - name: Bundle (Android)
+        run: bunx expo export --platform android --output-dir dist

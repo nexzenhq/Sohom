@@ -12,6 +12,8 @@ export const COLORS = {
 	subtle: "#6e6e76",
 	border: "#ffffff14",
 	paused: "#71717a",
+	/** Leaflet map pin drop shadow. */
+	pinShadow: "#00000073",
 } as const;
 
 export type RoleKey = "looking" | "serving" | "none";

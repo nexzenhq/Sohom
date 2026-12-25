@@ -36,7 +36,7 @@ function roundOrigin({ latitude, longitude }: GeoPoint): GeoPoint {
 }
 
 /** Query keys. Everything sits under `listingKeys.all` so one invalidation refreshes it all. */
-export const listingKeys = {
+const listingKeys = {
 	all: ["listings"] as const,
 	nearby: (origin: GeoPoint | null, radiusKm: number) =>
 		[...listingKeys.all, "nearby", origin, radiusKm] as const,

@@ -1,0 +1,14 @@
+{
+	// Bun-side code (scripts and the oxlint plugin). Lives here so editors find it; the app uses ../tsconfig.json.
+	"compilerOptions": {
+		"target": "ESNext",
+		"module": "ESNext",
+		"moduleResolution": "bundler",
+		"strict": true,
+		"noEmit": true,
+		"skipLibCheck": true,
+		"allowImportingTsExtensions": true,
+		"types": ["bun"]
+	},
+	"include": ["**/*.ts"]
+}

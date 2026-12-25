@@ -39,6 +39,7 @@ export default function RootLayout() {
 	});
 
 	// One GPS watcher for the whole app; screens read it from the location store.
+	// oxlint-disable-next-line sohom/no-unreasoned-state-sync -- owns the native GPS watcher for the app's lifetime
 	useEffect(() => startLocationTracking(), []);
 
 	// If a font fails to load, carry on with the system font rather than hang on the splash.

@@ -15,15 +15,26 @@ Use `bunx` instead of `npx` if the project uses bun (`bun.lock` present).
 ```bash
 npx expo install <package>  # ALWAYS use instead of npm/yarn/pnpm/bun add — resolves SDK-compatible versions
 npx expo start              # start the dev server
-bun run lint                # lint (oxlint, config in .oxlintrc.json)
+bun run lint                # lint (oxlint + the sohom plugin, config in .oxlintrc.json)
 bun run format              # format (oxfmt, config in .oxfmtrc.json)
-bun run typecheck           # typecheck (tsc --noEmit)
-bun run verify              # format check + lint + typecheck
+bun run typecheck           # bun check: app, scripts/ and oxlint-plugin-sohom/ (each has its own tsconfig.json)
+bun run check:unused        # knip: unused files, exports and dependencies
+bun run test                # bun test (lint-rule tests)
+bun run verify              # all of the above; CI runs this plus expo-doctor and an Android bundle
+bun run screenshots         # capture each screen from Expo Go into .shots/ (--list for scenes)
 npx expo-doctor             # diagnose dependency and config issues
 npx expo install --fix      # fix incompatible package versions
 ```
 
 Run `bun run verify` before declaring any task done. Do not use `expo lint`; this project uses oxlint, not ESLint.
+
+## Lint rules (oxlint-plugin-sohom)
+
+Project rules live in `oxlint-plugin-sohom/` (same layout as t3code's plugin), each with a focused test.
+
+- `sohom/no-unreasoned-state-sync`: every `useEffect` is reported. Derive in render, act in handlers, use TanStack Query or Zustand. Keep an effect only when it syncs with something outside React, and say what on the line above: `// oxlint-disable-next-line sohom/no-unreasoned-state-sync -- <reason>`.
+- `sohom/require-suppression-reason`: every `oxlint-disable` / `@ts-expect-error` needs a reason.
+- `sohom/no-style-escape-hatches`: no `StyleSheet`, raw hex/rgb colors or `useCSSVariable`. Use tokens.
 
 ## Navigation & Routing
 

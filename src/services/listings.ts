@@ -18,7 +18,7 @@ function toRad(deg: number): number {
 /**
  * Computes great-circle distance in kilometers between two coordinates.
  */
-export function haversineDistanceKm(a: GeoPoint, b: GeoPoint): number {
+function haversineDistanceKm(a: GeoPoint, b: GeoPoint): number {
 	const dLat = toRad(b.latitude - a.latitude);
 	const dLon = toRad(b.longitude - a.longitude);
 	const lat1 = toRad(a.latitude);
