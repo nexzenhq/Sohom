@@ -18,22 +18,20 @@ interface ActiveBroadcastCardProps {
 	isBusy: boolean;
 	onTogglePause: (broadcast: FoodListing) => void;
 	onExtend: (broadcast: FoodListing) => void;
-	onEdit: (broadcast: FoodListing) => void;
 	onStart: () => void;
 }
 
-/** The server's live broadcast with pause / extend / edit actions, or a start prompt. */
+/** The server's live broadcast with pause / extend actions, or a start prompt. */
 export function ActiveBroadcastCard({
 	broadcast,
 	isBusy,
 	onTogglePause,
 	onExtend,
-	onEdit,
 	onStart,
 }: ActiveBroadcastCardProps) {
 	if (!broadcast) {
 		return (
-			<Card className="gap-4">
+			<Card className="gap-3 p-4">
 				<View className="gap-1">
 					<AppText variant="headline">No meal shared yet</AppText>
 					<AppText variant="caption" tone="muted">
@@ -47,9 +45,9 @@ export function ActiveBroadcastCard({
 
 	const left = broadcast.remainingServings;
 	return (
-		<Card className="gap-4">
+		<Card className="gap-3 p-4">
 			<View className="flex-row items-start justify-between gap-3">
-				<View className="flex-1 gap-1">
+				<View className="flex-1 gap-0.5">
 					<AppText variant="label" tone="muted">
 						Your broadcast
 					</AppText>
@@ -58,7 +56,7 @@ export function ActiveBroadcastCard({
 				<Badge {...STATUS_BADGE[broadcast.status]} dot />
 			</View>
 
-			<View className="gap-2">
+			<View className="gap-1.5">
 				<View className="h-2 overflow-hidden rounded-full bg-well">
 					<View
 						className="h-full rounded-full bg-accent"
@@ -84,13 +82,6 @@ export function ActiveBroadcastCard({
 					label="+30 min"
 					disabled={isBusy}
 					onPress={() => onExtend(broadcast)}
-				/>
-				<Button
-					size="compact"
-					tone="primary"
-					icon="map-outline"
-					label="Open on map"
-					onPress={() => onEdit(broadcast)}
 				/>
 			</View>
 		</Card>

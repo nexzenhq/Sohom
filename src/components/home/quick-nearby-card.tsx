@@ -26,12 +26,12 @@ export function QuickNearbyCard({
 	onOpenListing,
 }: QuickNearbyCardProps) {
 	return (
-		<Card className="gap-3">
+		<Card className="gap-2.5 p-4">
 			<AppText variant="headline">Nearby meals</AppText>
 			<ChipGroup options={RADIUS_CHIPS} value={radiusKm} onChange={onRadiusChange} />
 
 			{listings.length === 0 ? (
-				<View className="flex-row items-center gap-3 py-3">
+				<View className="flex-row items-center gap-3 py-2">
 					{isLocating ? (
 						<ActivityIndicator size="small" colorClassName="accent-accent" />
 					) : null}

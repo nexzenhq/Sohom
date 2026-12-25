@@ -4,7 +4,6 @@ import { View } from "react-native";
 
 import { ActiveBroadcastCard } from "@/components/home/active-broadcast-card";
 import { Hero } from "@/components/home/hero";
-import { QuickActions } from "@/components/home/quick-actions";
 import { QuickNearbyCard } from "@/components/home/quick-nearby-card";
 import { RecentActivityCard } from "@/components/home/recent-activity-card";
 import { RoleTile } from "@/components/home/role-tiles";
@@ -67,37 +66,33 @@ export function Dashboard() {
 	};
 
 	return (
-		<>
+		<View className="gap-3">
 			<Hero
 				lead="Hello"
 				highlight={username ?? "there"}
 				line={HERO_LINE[role ?? "none"]}
+				className="pt-2 pb-2"
 			/>
 
-			<SectionHeader icon="sparkles-outline" title="Choose a mode" />
-			<View className="flex-row gap-3">
-				<RoleTile
-					role="looking"
-					currentRole={role}
-					onSelect={handleSelectRole}
-					className="min-h-[210px] flex-1"
-				/>
-				<View className="flex-1 gap-3">
+			<View className="gap-2">
+				<SectionHeader title="Choose a mode" />
+				<View className="flex-row gap-3">
+					<RoleTile
+						role="looking"
+						currentRole={role}
+						onSelect={handleSelectRole}
+						className="flex-1"
+					/>
 					<RoleTile
 						role="serving"
 						currentRole={role}
 						onSelect={handleSelectRole}
 						className="flex-1"
 					/>
-					<QuickActions
-						onOpenMap={() => openMap(role ?? "looking")}
-						onOpenProfile={() => router.push("/profile")}
-						onRefresh={refresh}
-					/>
 				</View>
 			</View>
 
-			<Card>
+			<Card className="px-4 py-3.5">
 				<StatRow
 					stats={[
 						{ label: "Meals nearby", value: nearbyMealCount },
@@ -113,7 +108,6 @@ export function Dashboard() {
 					isBusy={isBusy}
 					onTogglePause={(b) => togglePauseBroadcast(b.id, b.status !== "paused")}
 					onExtend={(b) => extendBroadcast(b.id)}
-					onEdit={(b) => openMap("serving", b.id)}
 					onStart={() => openMap("serving")}
 				/>
 			) : (
@@ -127,6 +121,6 @@ export function Dashboard() {
 			)}
 
 			<RecentActivityCard entries={recentActivity} />
-		</>
+		</View>
 	);
 }

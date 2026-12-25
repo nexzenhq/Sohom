@@ -11,16 +11,16 @@ const formatTime = (timestamp: number) =>
 /** Feed of the latest broadcast / claim actions. */
 export function RecentActivityCard({ entries }: { entries: ActivityEntry[] }) {
 	return (
-		<Card className="gap-3">
+		<Card className="gap-2.5 p-4">
 			<AppText variant="headline">Recent activity</AppText>
 			{entries.length === 0 ? (
 				<AppText variant="caption" tone="muted">
 					Nothing yet. Claim a meal or share one and it shows up here.
 				</AppText>
 			) : (
-				<View className="gap-3">
+				<View className="gap-2">
 					{entries.map((entry) => (
-						<View key={entry.id} className="flex-row items-center gap-3">
+						<View key={entry.id} className="flex-row items-center gap-2.5">
 							<Icon name="ellipse" size={8} colorClassName="accent-accent" />
 							<AppText variant="callout" className="flex-1" numberOfLines={1}>
 								{entry.label}

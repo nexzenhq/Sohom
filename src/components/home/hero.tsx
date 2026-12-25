@@ -1,6 +1,7 @@
 import { View } from "react-native";
 
 import { AppText } from "@/components/ui/AppText";
+import { cn } from "@/lib/cn";
 
 export interface HeroProps {
 	/** Plain first part of the headline, e.g. "Hello". */
@@ -10,12 +11,13 @@ export interface HeroProps {
 	/** Second headline line. */
 	line: string;
 	subtitle?: string;
+	className?: string;
 }
 
 /** Big greeting over the role glow ("Hello Ansh / May I help you?" in the reference). */
-export function Hero({ lead, highlight, line, subtitle }: HeroProps) {
+export function Hero({ lead, highlight, line, subtitle, className }: HeroProps) {
 	return (
-		<View className="gap-3 pt-10 pb-14">
+		<View className={cn("gap-2.5 pt-4 pb-3", className)}>
 			<AppText variant="display">
 				{lead}{" "}
 				<AppText variant="display" tone="accent">

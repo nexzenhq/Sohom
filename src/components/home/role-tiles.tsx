@@ -5,6 +5,7 @@ import { Badge } from "@/components/ui/Badge";
 import { Card } from "@/components/ui/Card";
 import { RoleScope } from "@/components/ui/Screen";
 import { Icon, type IconName } from "@/components/ui/styled";
+import { cn } from "@/lib/cn";
 import type { FoodRole, Role } from "@/types/food";
 
 const ROLE_TILES: Record<Role, { title: string; icon: IconName }> = {
@@ -33,17 +34,17 @@ export function RoleTile({ role, currentRole, onSelect, className }: RoleTilePro
 				onPress={() => onSelect(role)}
 				accessibilityLabel={`${tile.title}. Opens the map.`}
 				selected={selected}
-				className={className}
+				className={cn("p-4", className)}
 			>
-				<View className="flex-1 justify-between gap-6">
-					<View className="gap-2">
+				<View className="grow justify-between gap-4">
+					<View className="gap-1.5">
 						{selected ? <Badge label="Current" tone="accent" dot /> : null}
 						<AppText variant="body" className="font-sans-medium">
 							{tile.title}
 						</AppText>
 					</View>
-					<View className="size-11 items-center justify-center rounded-full bg-well">
-						<Icon name={tile.icon} size={19} colorClassName="accent-accent" />
+					<View className="size-10 items-center justify-center rounded-full bg-well">
+						<Icon name={tile.icon} size={18} colorClassName="accent-accent" />
 					</View>
 				</View>
 			</Card>
