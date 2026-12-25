@@ -21,6 +21,10 @@ export interface UserAccount {
 
 export type ListingStatus = "active" | "paused" | "claimed" | "expired";
 
+/** What a server can say about their food. "nuts" means it contains nuts. */
+export const FOOD_TAGS = ["veg", "halal", "sealed", "nuts"] as const;
+export type FoodTag = (typeof FOOD_TAGS)[number];
+
 export interface FoodListing {
 	id: string;
 	title: string;
@@ -33,6 +37,8 @@ export interface FoodListing {
 	createdAt: number;
 	expiresAt: number;
 	claimedBy: string[];
+	/** Optional: listings saved before tags existed have none. */
+	tags?: FoodTag[];
 	distanceKm?: number;
 }
 
@@ -43,7 +49,8 @@ export type MutationType =
 	| "renew"
 	| "pause"
 	| "resume"
-	| "claim";
+	| "claim"
+	| "unclaim";
 
 export interface QueuedMutation {
 	id: string;
@@ -63,9 +70,15 @@ export interface UiNotice {
 
 export type Language = "en" | "bn";
 
+export type ExploreView = "map" | "list";
+
 export interface UserPreferences {
 	defaultRole: FoodRole;
 	language: Language;
+	/** Map or text list on the explore screen. The list skips map tiles, so it suits slow data. */
+	exploreView: ExploreView;
+	/** True once the welcome screen is done. Location is only requested after it. */
+	hasOnboarded: boolean;
 	notificationsEnabled: boolean;
 	devPerfMonitorEnabled: boolean;
 }

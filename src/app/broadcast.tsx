@@ -13,7 +13,12 @@ import { type BroadcastDetails, isLive } from "@/services/listings";
 import { useLocationStore } from "@/stores/location-store";
 import { selectUsername, useSessionStore } from "@/stores/session-store";
 
-const NEW_BROADCAST: BroadcastDetails = { title: "", description: "", servings: 5 };
+const NEW_BROADCAST: BroadcastDetails = {
+	title: "",
+	description: "",
+	servings: 5,
+	tags: [],
+};
 
 /** Post a new meal, or edit your live one with `?id=`. Leaves with back on save or cancel. */
 const BroadcastScreen = () => {
@@ -77,7 +82,7 @@ const BroadcastScreen = () => {
 			{header}
 			<BroadcastForm
 				key={editing?.id ?? "new"}
-				initial={editing ?? NEW_BROADCAST}
+				initial={editing ? { ...editing, tags: editing.tags ?? [] } : NEW_BROADCAST}
 				minServings={editing ? editing.servings - editing.remainingServings : 0}
 				submitLabel={editing ? t.form.save : t.form.post}
 				submitting={editing ? pending.edit : pending.create}

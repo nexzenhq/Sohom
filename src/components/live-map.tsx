@@ -1,10 +1,18 @@
 import { useRouter } from "expo-router";
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, {
+	type ReactNode,
+	useCallback,
+	useEffect,
+	useMemo,
+	useRef,
+	useState,
+} from "react";
 import { ActivityIndicator, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { WebView, WebViewMessageEvent, WebViewProps } from "react-native-webview";
 
 import { BroadcastActions } from "@/components/broadcast-actions";
+import { ListingCard } from "@/components/listing-card";
 import { AppText } from "@/components/ui/AppText";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
@@ -15,10 +23,11 @@ import { RADIUS_OPTIONS_KM, useListings } from "@/hooks/useListings";
 import { useStrings } from "@/i18n";
 import { COLORS, ROLE_THEMES, roleKey } from "@/lib/design-tokens";
 import { cn } from "@/lib/cn";
+import { APPROX_RADIUS_M, canSeeExactSpot, displayLocation } from "@/lib/listing-display";
 import { useLocationStore } from "@/stores/location-store";
 import { usePreferencesStore } from "@/stores/preferences-store";
 import { selectUsername, useSessionStore } from "@/stores/session-store";
-import { FoodListing } from "@/types/food";
+import type { FoodListing, FoodRole } from "@/types/food";
 
 type WebViewHandle = {
 	injectJavaScript: (script: string) => void;
@@ -73,6 +82,7 @@ const buildLeafletHtml = (initialLat: number, initialLng: number) => {
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script>
     var PIN_COLORS = ${JSON.stringify(PIN_COLORS)};
+    var APPROX_RADIUS_M = ${APPROX_RADIUS_M};
     var map = L.map('map', { zoomControl: false }).setView([${initialLat}, ${initialLng}], 15);
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
       maxZoom: 19,
@@ -135,12 +145,20 @@ const buildLeafletHtml = (initialLat: number, initialLng: number) => {
       var list = payload.listings || [];
       list.forEach(function(item) {
         var pinColor = item.status === 'paused' ? PIN_COLORS.paused : (item.serverName === username ? PIN_COLORS.serving : PIN_COLORS.looking);
-        var m = L.marker([item.location.latitude, item.location.longitude], { icon: createPin(pinColor, 16) }).addTo(map);
-        m.on('click', function() {
+        var at = [item.location.latitude, item.location.longitude];
+        var select = function() {
           if (window.ReactNativeWebView) {
             window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'selectListing', id: item.id }));
           }
-        });
+        };
+        // Others' meals show as an approximate area; the exact spot unlocks after claiming.
+        if (item.approx) {
+          var area = L.circle(at, { radius: APPROX_RADIUS_M, color: pinColor, fillColor: pinColor, fillOpacity: 0.14, weight: 1.5 }).addTo(map);
+          area.on('click', select);
+          spotMarkers.push(area);
+        }
+        var m = L.marker(at, { icon: createPin(pinColor, 16) }).addTo(map);
+        m.on('click', select);
         spotMarkers.push(m);
       });
 
@@ -159,24 +177,31 @@ const buildLeafletHtml = (initialLat: number, initialLng: number) => {
 };
 
 export interface LiveMapViewProps {
+	role: FoodRole;
+	/** Already filtered listings to pin. */
+	listings: FoodListing[];
 	initialListingId?: string;
-	initialMode?: string;
+	/** View toggle and filters, shown under the status bar. */
+	controls: ReactNode;
 }
 
-export const LiveMapView = ({ initialListingId, initialMode }: LiveMapViewProps) => {
+/** Leaflet map in a WebView with the listing sheet and serving controls on top. */
+export const LiveMapView = ({
+	role: activeRole,
+	listings,
+	initialListingId,
+	controls,
+}: LiveMapViewProps) => {
 	const router = useRouter();
 	const insets = useSafeAreaInsets();
 	const t = useStrings();
 	const webViewRef = useRef<WebViewHandle | null>(null);
-	const role = useSessionStore((s) => s.role);
 	const username = useSessionStore(selectUsername);
 	const perfMonitorPref = usePreferencesStore((s) => s.devPerfMonitorEnabled);
-	const activeRole =
-		initialMode === "looking" || initialMode === "serving" ? initialMode : role;
 	const location = useLocationStore();
 
 	const {
-		listings,
+		listings: allListings,
 		currentBroadcast,
 		radiusKm,
 		pending,
@@ -184,7 +209,6 @@ export const LiveMapView = ({ initialListingId, initialMode }: LiveMapViewProps)
 		extendBroadcast,
 		renewBroadcast,
 		togglePauseBroadcast,
-		claimListing,
 	} = useListings();
 	const radiusChips = RADIUS_OPTIONS_KM.map((km) => ({ value: km, label: t.km(km) }));
 
@@ -219,8 +243,9 @@ export const LiveMapView = ({ initialListingId, initialMode }: LiveMapViewProps)
 	);
 
 	const selectedListing: FoodListing | null = useMemo(
-		() => listings.find((item) => item.id === selectedListingId) ?? null,
-		[listings, selectedListingId],
+		// Look in every listing, so a filter never hides the one you opened.
+		() => allListings.find((item) => item.id === selectedListingId) ?? null,
+		[allListings, selectedListingId],
 	);
 
 	const flushSync = useCallback(() => {
@@ -231,7 +256,8 @@ export const LiveMapView = ({ initialListingId, initialMode }: LiveMapViewProps)
 			username,
 			listings: listings.map((item) => ({
 				id: item.id,
-				location: item.location,
+				location: displayLocation(item, username),
+				approx: !canSeeExactSpot(item, username),
 				status: item.status,
 				serverName: item.serverName,
 			})),
@@ -282,7 +308,7 @@ export const LiveMapView = ({ initialListingId, initialMode }: LiveMapViewProps)
 				pendingTimerRef.current = null;
 			}
 		};
-	}, [webReady, location.coords, listings, role, username, flushSync]);
+	}, [webReady, location.coords, listings, username, flushSync]);
 
 	const handleWebMessage = (event: WebViewMessageEvent) => {
 		try {
@@ -374,6 +400,8 @@ export const LiveMapView = ({ initialListingId, initialMode }: LiveMapViewProps)
 						</View>
 					) : null}
 
+					{controls}
+
 					{location.isLoading ? (
 						<Card className="flex-row items-center gap-3 py-4">
 							<ActivityIndicator size="small" colorClassName="accent-accent" />
@@ -423,64 +451,10 @@ export const LiveMapView = ({ initialListingId, initialMode }: LiveMapViewProps)
 					/>
 
 					{selectedListing ? (
-						<Card className="gap-4">
-							<View className="flex-row items-start gap-3">
-								<View className="flex-1 gap-1">
-									<AppText variant="headline">{selectedListing.title}</AppText>
-									<AppText variant="caption" tone="muted">
-										{[
-											t.map.by(selectedListing.serverName),
-											selectedListing.distanceKm !== undefined
-												? t.kmAway(selectedListing.distanceKm.toFixed(1))
-												: t.common.nearby,
-											t.map.portions(
-												selectedListing.remainingServings,
-												selectedListing.servings,
-											),
-										].join(" · ")}
-									</AppText>
-								</View>
-								<IconButton
-									icon="close"
-									accessibilityLabel={t.common.close}
-									onPress={() => setSelectedListingId(null)}
-								/>
-							</View>
-							{selectedListing.description ? (
-								<AppText variant="callout" tone="muted">
-									{selectedListing.description}
-								</AppText>
-							) : null}
-
-							{selectedListing.serverName === username ? (
-								<BroadcastActions
-									broadcast={selectedListing}
-									pending={pending}
-									onTogglePause={() =>
-										togglePauseBroadcast(
-											selectedListing.id,
-											selectedListing.status !== "paused",
-										)
-									}
-									onExtend={() => extendBroadcast(selectedListing.id)}
-									onEdit={() => openBroadcastForm(selectedListing.id)}
-									onRenew={() => renewBroadcast(selectedListing.id)}
-									onStartNew={() => openBroadcastForm()}
-								/>
-							) : (
-								<Button
-									fullWidth
-									tone="primary"
-									icon="hand-left-outline"
-									label={
-										selectedListing.status === "active" ? t.map.claim : t.map.notAvailable
-									}
-									loading={pending.claim}
-									disabled={selectedListing.status !== "active"}
-									onPress={() => claimListing(selectedListing.id, username ?? "guest")}
-								/>
-							)}
-						</Card>
+						<ListingCard
+							listing={selectedListing}
+							onClose={() => setSelectedListingId(null)}
+						/>
 					) : null}
 
 					{showServingControls ? (

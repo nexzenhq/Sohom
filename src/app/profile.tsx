@@ -10,13 +10,13 @@ import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { ChipGroup } from "@/components/ui/Chip";
 import { IconButton } from "@/components/ui/IconButton";
-import { SwitchRow } from "@/components/ui/ListRow";
+import { ListRow, SwitchRow } from "@/components/ui/ListRow";
 import { Screen } from "@/components/ui/Screen";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { StatRow } from "@/components/ui/StatRow";
 import { Icon } from "@/components/ui/styled";
 import { RADIUS_OPTIONS_KM, useListings } from "@/hooks/useListings";
-import { useStrings } from "@/i18n";
+import { LANGUAGE_OPTIONS, useStrings } from "@/i18n";
 import { isLive } from "@/services/listings";
 import { roleKey } from "@/lib/design-tokens";
 import { useNoticeStore } from "@/stores/notice-store";
@@ -25,12 +25,6 @@ import { selectAvatarUri, selectUsername, useSessionStore } from "@/stores/sessi
 import type { FoodRole, Language } from "@/types/food";
 
 type DefaultRoleOption = "none" | "looking" | "serving";
-
-// Each name is written in its own language, so it's findable whichever is active.
-const LANGUAGE_OPTIONS = [
-	{ value: "en", label: "English" },
-	{ value: "bn", label: "বাংলা" },
-] as const;
 
 const ProfileScreen = () => {
 	const router = useRouter();
@@ -225,6 +219,12 @@ const ProfileScreen = () => {
 					subtitle={t.profile.noticesHint}
 					value={notificationsEnabled}
 					onValueChange={(val) => updatePreferences({ notificationsEnabled: val })}
+				/>
+
+				<ListRow
+					icon="shield-checkmark-outline"
+					title={t.safety.title}
+					onPress={() => router.push("/safety" as Href)}
 				/>
 
 				{__DEV__ ? (

@@ -1,7 +1,8 @@
 import { storage } from "@/services/storage";
-import {
+import type {
 	ActivityEntry,
 	FoodListing,
+	FoodTag,
 	GeoPoint,
 	QueuedMutation,
 	UserStats,
@@ -48,6 +49,7 @@ export interface BroadcastDetails {
 	title: string;
 	description: string;
 	servings: number;
+	tags: FoodTag[];
 }
 
 export interface CreateBroadcastInput extends BroadcastDetails {
@@ -71,6 +73,10 @@ export interface ListingsRepository {
 	renewBroadcast: (id: string) => Promise<FoodListing | null>;
 	setBroadcastPaused: (id: string, paused: boolean) => Promise<FoodListing | null>;
 	claimListing: (id: string, claimerName: string) => Promise<FoodListing | null>;
+	/** Gives one of the user's claimed servings back. */
+	cancelClaim: (id: string, claimerName: string) => Promise<FoodListing | null>;
+	/** Listings the user claimed from whose pickup window is still open, soonest first. */
+	getClaimsForUser: (username: string) => Promise<FoodListing[]>;
 	/** Dev only, like resetDemoListings: expires a live broadcast now to test renewing. */
 	expireBroadcastNow: (id: string) => Promise<FoodListing | null>;
 }
@@ -93,6 +99,7 @@ const buildSeedListings = (origin: GeoPoint): FoodListing[] => {
 			createdAt: now - 10 * 60 * 1000,
 			expiresAt: now + 90 * 60 * 1000,
 			claimedBy: [],
+			tags: ["halal"],
 		},
 		{
 			id: "seed-local-share",
@@ -109,6 +116,7 @@ const buildSeedListings = (origin: GeoPoint): FoodListing[] => {
 			createdAt: now - 15 * 60 * 1000,
 			expiresAt: now + 60 * 60 * 1000,
 			claimedBy: [],
+			tags: ["veg", "sealed"],
 		},
 	];
 };
@@ -259,6 +267,7 @@ export const listingsRepository: ListingsRepository = {
 				createdAt: now,
 				expiresAt: now + (input.ttlMs ?? DEFAULT_TTL_MS),
 				claimedBy: [],
+				tags: input.tags,
 			};
 			await storage.setListings([created, ...all]);
 			await storage.enqueueMutation({
@@ -285,6 +294,7 @@ export const listingsRepository: ListingsRepository = {
 					servings,
 					remainingServings: remaining,
 					status: remaining === 0 ? "claimed" : item.status,
+					tags: details.tags,
 				};
 			},
 			{ type: "edit", payload: { listingId: id } },
@@ -332,6 +342,32 @@ export const listingsRepository: ListingsRepository = {
 			},
 			{ type: "claim", payload: { listingId: id, claimerName } },
 		),
+
+	cancelClaim: (id, claimerName) =>
+		updateListing(
+			id,
+			(item, now) => {
+				const index = item.claimedBy.lastIndexOf(claimerName);
+				if (index === -1 || item.expiresAt <= now) return null;
+				return {
+					...item,
+					remainingServings: item.remainingServings + 1,
+					// A fully claimed listing goes live again; a paused one stays paused.
+					status: item.status === "claimed" ? "active" : item.status,
+					claimedBy: item.claimedBy.filter((_, i) => i !== index),
+				};
+			},
+			{ type: "unclaim", payload: { listingId: id, claimerName } },
+		),
+
+	getClaimsForUser: (username) =>
+		serial(async () => {
+			const now = Date.now();
+			const all = await loadListings();
+			return all
+				.filter((item) => item.expiresAt > now && item.claimedBy.includes(username))
+				.sort((a, b) => a.expiresAt - b.expiresAt);
+		}),
 
 	expireBroadcastNow: (id) =>
 		updateListing(

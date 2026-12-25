@@ -1,5 +1,5 @@
 import type { RoleKey } from "@/lib/design-tokens";
-import type { AuthError, ListingStatus, MutationType } from "@/types/food";
+import type { AuthError, FoodTag, ListingStatus, MutationType } from "@/types/food";
 
 /**
  * English UI copy, and the shape every other language must match.
@@ -10,6 +10,8 @@ export const en = {
 	km: (km: number | string) => `${km} km`,
 	kmAway: (km: string) => `${km} km away`,
 	left: (n: number) => `${n} left`,
+	timeLeft: (min: number) =>
+		min < 60 ? `${min} min left` : `${Math.floor(min / 60)} hr ${min % 60} min left`,
 
 	common: {
 		goBack: "Go back",
@@ -37,6 +39,13 @@ export const en = {
 		claimed: "All claimed",
 		expired: "Expired",
 	} satisfies Record<ListingStatus, string>,
+
+	tags: {
+		veg: "Veg",
+		halal: "Halal",
+		sealed: "Sealed",
+		nuts: "Contains nuts",
+	} satisfies Record<FoodTag, string>,
 
 	welcome: {
 		lead: "Share food,",
@@ -119,6 +128,7 @@ export const en = {
 		save: "Save changes",
 		cancel: "Cancel",
 		needGps: "Waiting for your live location...",
+		tags: "What's in it?",
 		notFound: "This broadcast is no longer live.",
 	},
 
@@ -140,6 +150,7 @@ export const en = {
 			pause: (title: string) => `Paused: ${title}`,
 			resume: (title: string) => `Resumed: ${title}`,
 			claim: (title: string) => `Claimed 1 serving: ${title}`,
+			unclaim: (title: string) => `Cancelled claim: ${title}`,
 		} satisfies Record<MutationType, (title: string) => string>,
 	},
 
@@ -147,6 +158,8 @@ export const en = {
 		broadcastLive: (title: string) => `Broadcast live: ${title}`,
 		edited: "Broadcast updated.",
 		actionFailed: "Something went wrong. Please try again.",
+		claimCancelled: "Claim cancelled. The serving is free for others again.",
+		cantOpenMaps: "Couldn't open maps on this phone.",
 		expiredNow: "Broadcast expired (dev).",
 		extended: "Broadcast extended by 30 minutes.",
 		renewed: "Broadcast renewed for 1 hour.",
@@ -215,6 +228,55 @@ export const en = {
 		liveGps: "Live GPS",
 		webBlocked: "Location is blocked in this browser.",
 		webMealsWithin: (n: number, km: number) => `${n} meals within ${km} km`,
+	},
+
+	explore: {
+		map: "Map",
+		list: "List",
+		soon: "Ending soon",
+		noResults: "No meals match these filters.",
+		clearFilters: "Clear filters",
+		offline: "You're offline. The map may not load, but the list still works.",
+		useList: "Use list",
+		approxArea: "Approximate area. The exact spot shows after you claim.",
+	},
+
+	claim: {
+		directions: "Directions",
+		cancel: "Cancel claim",
+		youClaimed: (n: number) => `You claimed ${n}`,
+		share: "Share",
+		shareMessage: (title: string, left: number, timeLeft: string) =>
+			`Free food on Sohom: ${title}. ${left} servings left, ${timeLeft}. Open Sohom to claim.`,
+	},
+
+	pickups: {
+		title: "Your pickups",
+		hint: "Pick up before the time runs out.",
+	},
+
+	onboarding: {
+		title: "Welcome to Sohom",
+		find: "Find free meals near you, shared by neighbors.",
+		share: "Have extra food? Share it in a few taps.",
+		privacy:
+			"Your exact spot stays private. Others see an approximate area until they claim.",
+		location:
+			"Sohom uses your location only while the app is open, to show meals nearby.",
+		start: "Get started",
+	},
+
+	safety: {
+		title: "Food safety tips",
+		tips: [
+			"Share only food you would eat yourself.",
+			"Keep hot food hot and cold food cold until pickup.",
+			"Use clean, closed containers. Tag factory-packed food as Sealed.",
+			"Mention allergens like nuts in the details.",
+			"Don't share cooked food that has been sitting out for more than 2 hours.",
+			"When picking up, check that the food looks and smells fresh.",
+			"Meet in a public, well-lit place.",
+		],
 	},
 
 	error: {

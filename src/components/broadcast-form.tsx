@@ -1,13 +1,16 @@
+import { type Href, useRouter } from "expo-router";
 import { useState } from "react";
 import { View } from "react-native";
 
 import { AppText } from "@/components/ui/AppText";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
+import { Chip } from "@/components/ui/Chip";
 import { IconButton } from "@/components/ui/IconButton";
 import { TextField } from "@/components/ui/TextField";
 import { useStrings } from "@/i18n";
 import type { BroadcastDetails } from "@/services/listings";
+import { FOOD_TAGS, type FoodTag } from "@/types/food";
 
 const MAX_SERVINGS = 50;
 
@@ -23,7 +26,7 @@ interface BroadcastFormProps {
 	onCancel: () => void;
 }
 
-/** Title, details and servings for a new or edited broadcast. Owns only its draft. */
+/** Title, details, tags and servings for a new or edited broadcast. Owns only its draft. */
 export const BroadcastForm = ({
 	initial,
 	minServings,
@@ -34,12 +37,19 @@ export const BroadcastForm = ({
 	onCancel,
 }: BroadcastFormProps) => {
 	const t = useStrings();
+	const router = useRouter();
 	const [title, setTitle] = useState(initial.title);
 	const [description, setDescription] = useState(initial.description);
 	const [servings, setServings] = useState(initial.servings);
+	const [tags, setTags] = useState(initial.tags);
 	const lowest = Math.max(minServings, 1);
 
-	const handleSubmit = () => onSubmit({ title, description, servings });
+	const handleToggleTag = (tag: FoodTag) =>
+		setTags((current) =>
+			current.includes(tag) ? current.filter((t) => t !== tag) : [...current, tag],
+		);
+
+	const handleSubmit = () => onSubmit({ title, description, servings, tags });
 
 	return (
 		<Card className="gap-5">
@@ -62,6 +72,22 @@ export const BroadcastForm = ({
 				maxLength={200}
 				multiline
 			/>
+
+			<View className="gap-1">
+				<AppText variant="label" tone="muted" className="px-1">
+					{t.form.tags}
+				</AppText>
+				<View className="flex-row flex-wrap gap-x-2">
+					{FOOD_TAGS.map((tag) => (
+						<Chip
+							key={tag}
+							label={t.tags[tag]}
+							selected={tags.includes(tag)}
+							onPress={() => handleToggleTag(tag)}
+						/>
+					))}
+				</View>
+			</View>
 
 			<View className="gap-2">
 				<AppText variant="label" tone="muted" className="px-1">
@@ -94,6 +120,14 @@ export const BroadcastForm = ({
 					</AppText>
 				) : null}
 			</View>
+
+			<Button
+				tone="ghost"
+				size="compact"
+				icon="shield-checkmark-outline"
+				label={t.safety.title}
+				onPress={() => router.push("/safety" as Href)}
+			/>
 
 			{blocker ? (
 				<AppText variant="caption" tone="muted">

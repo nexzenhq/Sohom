@@ -62,6 +62,7 @@ const listingKeys = {
 	currentBroadcast: (username: string | null) =>
 		[...listingKeys.all, "currentBroadcast", username] as const,
 	stats: (username: string | null) => [...listingKeys.all, "stats", username] as const,
+	claims: (username: string | null) => [...listingKeys.all, "claims", username] as const,
 	activity: () => [...listingKeys.all, "activity"] as const,
 };
 
@@ -106,6 +107,13 @@ export const useListings = () => {
 		queryFn: () =>
 			username ? listingsRepository.getStatsForUser(username) : EMPTY_STATS,
 		enabled: username !== null,
+	});
+
+	const claimsQuery = useQuery({
+		queryKey: listingKeys.claims(username),
+		queryFn: () => (username ? listingsRepository.getClaimsForUser(username) : []),
+		enabled: username !== null,
+		refetchInterval: (query) => untilNextExpiry(query.state.data ?? EMPTY_LISTINGS),
 	});
 
 	const activityQuery = useQuery({
@@ -185,6 +193,16 @@ export const useListings = () => {
 		},
 	});
 
+	const unclaimMutation = useMutation({
+		...actionDefaults,
+		mutationFn: ({ id, claimerName }: { id: string; claimerName: string }) =>
+			listingsRepository.cancelClaim(id, claimerName),
+		onSuccess: (updated) => {
+			if (updated) showNotice("info", t.notice.claimCancelled);
+			else showNotice("warning", t.notice.unavailable);
+		},
+	});
+
 	const resetMutation = useMutation({
 		...actionDefaults,
 		mutationFn: () => listingsRepository.resetDemoListings(coords),
@@ -202,6 +220,8 @@ export const useListings = () => {
 	return {
 		listings: nearbyQuery.data ?? EMPTY_LISTINGS,
 		currentBroadcast: currentBroadcastQuery.data ?? null,
+		/** Live listings this user claimed from, soonest pickup first. */
+		myClaims: claimsQuery.data ?? EMPTY_LISTINGS,
 		stats: statsQuery.data ?? EMPTY_STATS,
 		recentActivity: activityQuery.data ?? EMPTY_ACTIVITY,
 		radiusKm,
@@ -214,6 +234,7 @@ export const useListings = () => {
 			renew: renewMutation.isPending,
 			pause: pauseMutation.isPending,
 			claim: claimMutation.isPending,
+			unclaim: unclaimMutation.isPending,
 			reset: resetMutation.isPending,
 			expire: expireMutation.isPending,
 		},
@@ -226,6 +247,8 @@ export const useListings = () => {
 			pauseMutation.mutate({ id, paused }),
 		claimListing: (id: string, claimerName: string) =>
 			claimMutation.mutate({ id, claimerName }),
+		cancelClaim: (id: string, claimerName: string) =>
+			unclaimMutation.mutate({ id, claimerName }),
 		resetDemoListings: () => resetMutation.mutate(),
 		expireBroadcastNow: (id: string) => expireMutation.mutate(id),
 	};

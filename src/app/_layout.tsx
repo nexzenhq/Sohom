@@ -19,6 +19,7 @@ import { GlobalNotice } from "@/components/global-notice";
 import { COLORS } from "@/lib/design-tokens";
 import { queryClient } from "@/lib/query-client";
 import { startLocationTracking } from "@/stores/location-store";
+import { usePreferencesStore } from "@/stores/preferences-store";
 
 SplashScreen.preventAutoHideAsync();
 
@@ -38,8 +39,10 @@ const RootLayout = () => {
 	});
 
 	// One GPS watcher for the whole app; screens read it from the location store.
+	// Starts only after the welcome screen, so the permission prompt has context.
+	const hasOnboarded = usePreferencesStore((s) => s.hasOnboarded);
 	// oxlint-disable-next-line sohom/no-unreasoned-state-sync -- owns the native GPS watcher for the app's lifetime
-	useEffect(() => startLocationTracking(), []);
+	useEffect(() => (hasOnboarded ? startLocationTracking() : undefined), [hasOnboarded]);
 
 	// If a font fails to load, carry on with the system font rather than hang on the splash.
 	if (!fontsLoaded && !fontError) return null;
@@ -55,6 +58,8 @@ const RootLayout = () => {
 						<Stack.Screen name="profile" />
 						<Stack.Screen name="explore" />
 						<Stack.Screen name="broadcast" />
+						<Stack.Screen name="welcome" />
+						<Stack.Screen name="safety" />
 					</Stack>
 					<GlobalNotice />
 				</QueryClientProvider>

@@ -1,4 +1,5 @@
 import { useRouter } from "expo-router";
+import type { ReactNode } from "react";
 import { View } from "react-native";
 
 import { AppText } from "@/components/ui/AppText";
@@ -10,22 +11,25 @@ import { RADIUS_OPTIONS_KM, useListings } from "@/hooks/useListings";
 import { useStrings } from "@/i18n";
 import { roleKey } from "@/lib/design-tokens";
 import { useLocationStore } from "@/stores/location-store";
-import { useSessionStore } from "@/stores/session-store";
+import type { FoodListing, FoodRole } from "@/types/food";
 
 export interface LiveMapViewProps {
+	role: FoodRole;
+	listings: FoodListing[];
 	initialListingId?: string;
-	initialMode?: string;
+	controls: ReactNode;
 }
 
 /** Web fallback: an embedded OSM iframe plus location and radius info. */
-export const LiveMapView = ({ initialMode }: LiveMapViewProps) => {
+export const LiveMapView = ({
+	role: activeRole,
+	listings,
+	controls,
+}: LiveMapViewProps) => {
 	const router = useRouter();
 	const t = useStrings();
-	const role = useSessionStore((s) => s.role);
-	const activeRole =
-		initialMode === "looking" || initialMode === "serving" ? initialMode : role;
 	const location = useLocationStore();
-	const { listings, radiusKm, setRadiusKm } = useListings();
+	const { radiusKm, setRadiusKm } = useListings();
 	const radiusChips = RADIUS_OPTIONS_KM.map((km) => ({ value: km, label: t.km(km) }));
 
 	const lat = location.coords?.latitude ?? 23.8103;
@@ -44,6 +48,7 @@ export const LiveMapView = ({ initialMode }: LiveMapViewProps) => {
 					/>
 					<AppText variant="headline">{t.role[roleKey(activeRole)]}</AppText>
 				</View>
+				{controls}
 				<View className="flex-1 overflow-hidden rounded-[28px] border border-border">
 					<iframe
 						title="OpenStreetMap live location"

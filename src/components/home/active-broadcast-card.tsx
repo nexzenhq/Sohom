@@ -5,8 +5,10 @@ import { AppText } from "@/components/ui/AppText";
 import { Badge, type BadgeTone } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
+import { ListingBadges, useShareListing } from "@/components/listing-card";
 import type { ListingsPending } from "@/hooks/useListings";
 import { useStrings } from "@/i18n";
+import { isLive } from "@/services/listings";
 import type { FoodListing, ListingStatus } from "@/types/food";
 
 const STATUS_TONE: Record<ListingStatus, BadgeTone> = {
@@ -37,6 +39,7 @@ export const ActiveBroadcastCard = ({
 	onStart,
 }: ActiveBroadcastCardProps) => {
 	const t = useStrings();
+	const shareListing = useShareListing();
 
 	if (!broadcast) {
 		return (
@@ -86,6 +89,8 @@ export const ActiveBroadcastCard = ({
 				</AppText>
 			</View>
 
+			<ListingBadges listing={broadcast} />
+
 			<BroadcastActions
 				compact
 				broadcast={broadcast}
@@ -96,6 +101,16 @@ export const ActiveBroadcastCard = ({
 				onRenew={() => onRenew(broadcast)}
 				onStartNew={onStart}
 			/>
+
+			{isLive(broadcast) ? (
+				<Button
+					tone="ghost"
+					size="compact"
+					icon="share-social-outline"
+					label={t.claim.share}
+					onPress={() => shareListing(broadcast)}
+				/>
+			) : null}
 		</Card>
 	);
 };

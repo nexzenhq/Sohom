@@ -4,6 +4,7 @@ import { View } from "react-native";
 
 import { ActiveBroadcastCard } from "@/components/home/active-broadcast-card";
 import { Hero } from "@/components/home/hero";
+import { MyPickupsCard } from "@/components/home/my-pickups-card";
 import { QuickNearbyCard } from "@/components/home/quick-nearby-card";
 import { RecentActivityCard } from "@/components/home/recent-activity-card";
 import { RoleTile } from "@/components/home/role-tiles";
@@ -29,6 +30,7 @@ export const Dashboard = () => {
 	const {
 		listings,
 		currentBroadcast,
+		myClaims,
 		stats,
 		recentActivity,
 		radiusKm,
@@ -38,6 +40,7 @@ export const Dashboard = () => {
 		extendBroadcast,
 		renewBroadcast,
 		togglePauseBroadcast,
+		cancelClaim,
 	} = useListings();
 
 	useFocusEffect(
@@ -112,6 +115,15 @@ export const Dashboard = () => {
 					]}
 				/>
 			</Card>
+
+			{myClaims.length > 0 && username ? (
+				<MyPickupsCard
+					claims={myClaims}
+					pending={pending}
+					onOpen={(item) => openMap("looking", item.id)}
+					onCancel={(item) => cancelClaim(item.id, username)}
+				/>
+			) : null}
 
 			{role === "serving" || currentBroadcast ? (
 				<ActiveBroadcastCard

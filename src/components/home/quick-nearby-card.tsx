@@ -4,7 +4,9 @@ import { AppText } from "@/components/ui/AppText";
 import { Card } from "@/components/ui/Card";
 import { ChipGroup } from "@/components/ui/Chip";
 import { ListRow } from "@/components/ui/ListRow";
+import { useNow } from "@/hooks/useNow";
 import { useStrings } from "@/i18n";
+import { minutesLeft } from "@/lib/listing-display";
 import { RADIUS_OPTIONS_KM } from "@/stores/radius-store";
 import type { FoodListing } from "@/types/food";
 
@@ -25,6 +27,7 @@ export const QuickNearbyCard = ({
 	onOpenListing,
 }: QuickNearbyCardProps) => {
 	const t = useStrings();
+	const now = useNow();
 	const radiusChips = RADIUS_OPTIONS_KM.map((km) => ({ value: km, label: t.km(km) }));
 
 	return (
@@ -48,11 +51,13 @@ export const QuickNearbyCard = ({
 							key={item.id}
 							icon="restaurant-outline"
 							title={item.title}
-							subtitle={`${
+							subtitle={[
 								item.distanceKm !== undefined
 									? t.kmAway(item.distanceKm.toFixed(1))
-									: t.common.nearby
-							} · ${t.left(item.remainingServings)}`}
+									: t.common.nearby,
+								t.left(item.remainingServings),
+								t.timeLeft(minutesLeft(item, now)),
+							].join(" · ")}
 							onPress={() => onOpenListing(item)}
 						/>
 					))}
