@@ -17,6 +17,7 @@ import { TextField } from "@/components/ui/TextField";
 import { useListings } from "@/hooks/useListings";
 import { useStrings } from "@/i18n";
 import { decodePickupQr } from "@/lib/pickup-code";
+import { DEMO_SERVER_PINS, isDemoListing } from "@/services/demo-data";
 import { useNoticeStore } from "@/stores/notice-store";
 
 /**
@@ -85,6 +86,11 @@ const HandoffScreen = () => {
 				<>
 					<Card className="gap-4">
 						<AppText variant="headline">{listing.title}</AppText>
+						{isDemoListing(listing) ? (
+							<AppText variant="caption" tone="subtle">
+								{t.handoff.demoPins(DEMO_SERVER_PINS.join(" · "))}
+							</AppText>
+						) : null}
 
 						{scanning ? (
 							<View className="h-72 overflow-hidden rounded-3xl bg-well">

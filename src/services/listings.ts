@@ -1,5 +1,6 @@
 import { distanceKm } from "@/lib/geo";
 import { newPin } from "@/lib/pickup-code";
+import { buildDemoListings } from "@/services/demo-data";
 import { serial, storage } from "@/services/storage";
 import type {
 	ActivityEntry,
@@ -41,12 +42,20 @@ export interface CreateBroadcastInput extends BroadcastDetails {
 }
 
 export interface ListingsRepository {
-	listNearby: (origin: GeoPoint, radiusKm: number) => Promise<FoodListing[]>;
+	/** `viewer` only matters to the local mock, which seeds demo data for them. */
+	listNearby: (
+		origin: GeoPoint,
+		radiusKm: number,
+		viewer: string | null,
+	) => Promise<FoodListing[]>;
 	/** The user's live broadcast, or a recently expired one they can still renew. */
 	getCurrentBroadcastForUser: (username: string) => Promise<FoodListing | null>;
 	getStatsForUser: (username: string) => Promise<UserStats>;
 	getRecentActivity: (limit?: number) => Promise<ActivityEntry[]>;
-	resetDemoListings: (origin?: GeoPoint | null) => Promise<FoodListing[]>;
+	resetDemoListings: (
+		origin: GeoPoint | null,
+		viewer: string | null,
+	) => Promise<FoodListing[]>;
 	createBroadcast: (input: CreateBroadcastInput) => Promise<FoodListing>;
 	/** Edits a live broadcast. Servings never drop below what was already claimed. */
 	updateBroadcast: (id: string, details: BroadcastDetails) => Promise<FoodListing | null>;
@@ -71,46 +80,6 @@ export interface ListingsRepository {
 	/** Dev only, like resetDemoListings: expires a live broadcast now to test renewing. */
 	expireBroadcastNow: (id: string) => Promise<FoodListing | null>;
 }
-
-const buildSeedListings = (origin: GeoPoint): FoodListing[] => {
-	const now = Date.now();
-	return [
-		{
-			id: "seed-community-kitchen",
-			title: "Community Kitchen Meals",
-			description: "Warm rice & curry boxes ready for pickup.",
-			servings: 12,
-			remainingServings: 8,
-			serverName: "chef_rahim",
-			location: {
-				latitude: origin.latitude + 0.0022,
-				longitude: origin.longitude + 0.0018,
-			},
-			status: "active",
-			createdAt: now - 10 * 60 * 1000,
-			expiresAt: now + 90 * 60 * 1000,
-			claims: [],
-			tags: ["halal"],
-		},
-		{
-			id: "seed-local-share",
-			title: "Local Food Share",
-			description: "Fresh sandwiches and fruit packs.",
-			servings: 6,
-			remainingServings: 4,
-			serverName: "maya_kitchen",
-			location: {
-				latitude: origin.latitude - 0.0019,
-				longitude: origin.longitude + 0.0025,
-			},
-			status: "active",
-			createdAt: now - 15 * 60 * 1000,
-			expiresAt: now + 60 * 60 * 1000,
-			claims: [],
-			tags: ["veg", "sealed"],
-		},
-	];
-};
 
 /** Paused listings expire too: food on hold is still past its pickup window. */
 const normalizeExpiry = (listings: FoodListing[], now: number): FoodListing[] => {
@@ -144,11 +113,17 @@ const upgradeClaims = (item: StoredListing): FoodListing => {
 const isWaitingFor = (claim: Claim, username: string) =>
 	claim.claimer === username && claim.pickedUpAt === null;
 
+/** Where and for whom to seed demo data when the store is empty. */
+interface DemoSeed {
+	origin: GeoPoint;
+	viewer: string | null;
+}
+
 /** Listings with expiry applied. Reads never write, except to seed an empty store. */
-const loadListings = async (seedOrigin?: GeoPoint): Promise<FoodListing[]> => {
+const loadListings = async (seed?: DemoSeed): Promise<FoodListing[]> => {
 	let stored = ((await storage.getListings()) as StoredListing[]).map(upgradeClaims);
-	if (stored.length === 0 && seedOrigin) {
-		stored = buildSeedListings(seedOrigin);
+	if (stored.length === 0 && seed) {
+		stored = buildDemoListings(seed.origin, seed.viewer);
 		await storage.setListings(stored);
 	}
 	return normalizeExpiry(stored, Date.now());
@@ -179,9 +154,9 @@ const updateListing = (
 
 /** Local AsyncStorage mock. Swap in a real backend behind the same interface. */
 export const listingsRepository: ListingsRepository = {
-	listNearby: (origin, radiusKm) =>
+	listNearby: (origin, radiusKm, viewer) =>
 		serial(async () => {
-			const all = await loadListings(origin);
+			const all = await loadListings({ origin, viewer });
 			return all
 				.filter(isLive)
 				.map((item) => ({
@@ -241,11 +216,11 @@ export const listingsRepository: ListingsRepository = {
 				}));
 		}),
 
-	resetDemoListings: (origin) =>
+	resetDemoListings: (origin, viewer) =>
 		serial(async () => {
 			await storage.clearCachedListingsData();
 			if (!origin) return [];
-			const seeded = buildSeedListings(origin);
+			const seeded = buildDemoListings(origin, viewer);
 			await storage.setListings(seeded);
 			return seeded;
 		}),
@@ -253,7 +228,7 @@ export const listingsRepository: ListingsRepository = {
 	createBroadcast: (input) =>
 		serial(async () => {
 			const now = Date.now();
-			const all = await loadListings(input.location);
+			const all = await loadListings({ origin: input.location, viewer: null });
 			const servings = Math.max(1, Math.round(input.servings));
 			const created: FoodListing = {
 				id: `broadcast-${now}`,

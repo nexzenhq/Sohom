@@ -1,5 +1,6 @@
 import { useRouter } from "expo-router";
 import { Linking, View } from "react-native";
+import Animated, { FadeIn, FadeOut, LinearTransition } from "react-native-reanimated";
 
 import { useOpenDirections } from "@/components/listing-card";
 import { AppText } from "@/components/ui/AppText";
@@ -55,7 +56,14 @@ export const MyPickupsCard = ({
 				</AppText>
 			</View>
 			{claims.map((item) => (
-				<View key={item.id} className="gap-1 border-t border-border pt-1">
+				// Confirmed or cancelled pickups fade out and the rest slide up.
+				<Animated.View
+					key={item.id}
+					entering={FadeIn.duration(200)}
+					exiting={FadeOut.duration(200)}
+					layout={LinearTransition.duration(200)}
+					className="gap-1 border-t border-border pt-1"
+				>
 					<ListRow
 						icon="bag-handle-outline"
 						title={item.title}
@@ -90,7 +98,7 @@ export const MyPickupsCard = ({
 							onPress={() => onCancel(item)}
 						/>
 					</View>
-				</View>
+				</Animated.View>
 			))}
 
 			{tripStops.length >= 2 ? (

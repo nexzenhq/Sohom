@@ -1,6 +1,7 @@
 import { useRouter } from "expo-router";
 import { useState, type ReactNode } from "react";
 import { ActivityIndicator, View } from "react-native";
+import Animated, { FadeInDown, LinearTransition } from "react-native-reanimated";
 
 import { ListingCard } from "@/components/listing-card";
 import { AppText } from "@/components/ui/AppText";
@@ -97,30 +98,33 @@ export const ExploreList = ({
 				</Card>
 			) : (
 				<View className="gap-2">
-					{listings.map((item) =>
-						item.id === selectedId ? (
-							<ListingCard
-								key={item.id}
-								listing={item}
-								onClose={() => setSelectedId(null)}
-							/>
-						) : (
-							<Card key={item.id} className="px-4 py-1">
-								<ListRow
-									icon="restaurant-outline"
-									title={item.title}
-									subtitle={[
-										item.distanceKm !== undefined
-											? t.kmAway(item.distanceKm.toFixed(1))
-											: t.common.nearby,
-										t.left(item.remainingServings),
-										t.timeLeft(minutesLeft(item, now)),
-									].join(" · ")}
-									onPress={() => setSelectedId(item.id)}
-								/>
-							</Card>
-						),
-					)}
+					{listings.map((item, index) => (
+						// Short stagger, capped so long lists don't keep animating in.
+						<Animated.View
+							key={item.id}
+							entering={FadeInDown.delay(Math.min(index, 6) * 40).duration(220)}
+							layout={LinearTransition.duration(200)}
+						>
+							{item.id === selectedId ? (
+								<ListingCard listing={item} onClose={() => setSelectedId(null)} />
+							) : (
+								<Card className="px-4 py-1">
+									<ListRow
+										icon="restaurant-outline"
+										title={item.title}
+										subtitle={[
+											item.distanceKm !== undefined
+												? t.kmAway(item.distanceKm.toFixed(1))
+												: t.common.nearby,
+											t.left(item.remainingServings),
+											t.timeLeft(minutesLeft(item, now)),
+										].join(" · ")}
+										onPress={() => setSelectedId(item.id)}
+									/>
+								</Card>
+							)}
+						</Animated.View>
+					))}
 				</View>
 			)}
 		</Screen>

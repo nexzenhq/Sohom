@@ -19,6 +19,7 @@ import { Card } from "@/components/ui/Card";
 import { ChipGroup } from "@/components/ui/Chip";
 import { IconButton } from "@/components/ui/IconButton";
 import { RoleScope } from "@/components/ui/Screen";
+import { SwipeSheet } from "@/components/ui/SwipeSheet";
 import { RADIUS_OPTIONS_KM, useListings } from "@/hooks/useListings";
 import { useStrings } from "@/i18n";
 import { COLORS, ROLE_THEMES, roleKey } from "@/lib/design-tokens";
@@ -451,10 +452,16 @@ export const LiveMapView = ({
 					/>
 
 					{selectedListing ? (
-						<ListingCard
-							listing={selectedListing}
-							onClose={() => setSelectedListingId(null)}
-						/>
+						<SwipeSheet
+							key={selectedListing.id}
+							handleLabel={t.map.swipeToClose}
+							onDismiss={() => setSelectedListingId(null)}
+						>
+							<ListingCard
+								listing={selectedListing}
+								onClose={() => setSelectedListingId(null)}
+							/>
+						</SwipeSheet>
 					) : null}
 
 					{showServingControls ? (

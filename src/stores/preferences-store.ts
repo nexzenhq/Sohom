@@ -26,6 +26,7 @@ export const usePreferencesStore = create<PreferencesState>()(
 			hasOnboarded: false,
 			notificationsEnabled: true,
 			devPerfMonitorEnabled: false,
+			liteMode: false,
 			updatePreferences: (patch) => set(patch),
 		}),
 		{
@@ -39,6 +40,7 @@ export const usePreferencesStore = create<PreferencesState>()(
 				hasOnboarded,
 				notificationsEnabled,
 				devPerfMonitorEnabled,
+				liteMode,
 			}): UserPreferences => ({
 				language,
 				defaultRole,
@@ -46,6 +48,7 @@ export const usePreferencesStore = create<PreferencesState>()(
 				hasOnboarded,
 				notificationsEnabled,
 				devPerfMonitorEnabled,
+				liteMode,
 			}),
 			onRehydrateStorage: () => () => {
 				usePreferencesStore.setState({ hasHydrated: true });

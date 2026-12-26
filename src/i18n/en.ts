@@ -230,6 +230,8 @@ export const en = {
 		searchRadius: "Search radius",
 		notices: "In-app notices",
 		noticesHint: "Short messages after actions",
+		liteMode: "Lite mode",
+		liteModeHint: "For low-end phones: turns off the moving background",
 		perfMonitor: "Map perf monitor",
 		perfMonitorHint: "Dev only: shows WebView sync stats",
 		account: "Account",
@@ -239,6 +241,7 @@ export const en = {
 	},
 
 	map: {
+		swipeToClose: "Swipe down to close",
 		locationOff: "Location is off",
 		weakGps: "GPS signal is weak",
 		finding: "Finding you...",
@@ -364,6 +367,7 @@ export const en = {
 		pickedUp: "Picked up",
 		notYet: "Waiting",
 		none: "No one has claimed this meal yet.",
+		demoPins: (pins: string) => `Demo PINs: ${pins}`,
 	},
 
 	trip: {

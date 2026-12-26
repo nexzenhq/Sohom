@@ -11,6 +11,7 @@ import { ScopedVariables } from "uniwind";
 
 import { COLORS, ROLE_THEMES, type RoleKey } from "@/lib/design-tokens";
 
+import { AmbientBubbles } from "./AmbientBubbles";
 import { LinearGradient } from "./styled";
 
 /** Sets `--color-accent` for everything inside to the role's color. */
@@ -58,6 +59,7 @@ export const Screen = ({
 		<RoleScope role={role}>
 			<View className="flex-1 bg-screen">
 				<RoleGlow role={role} />
+				<AmbientBubbles role={role} />
 				<KeyboardAvoidingView
 					behavior={Platform.OS === "ios" ? "padding" : undefined}
 					className="flex-1"

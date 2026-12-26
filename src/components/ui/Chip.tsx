@@ -1,6 +1,8 @@
-import { Pressable, View } from "react-native";
+import { View } from "react-native";
 
 import { cn } from "@/lib/cn";
+
+import { PressableScale } from "./PressableScale";
 
 import { AppText } from "./AppText";
 
@@ -13,7 +15,7 @@ export interface ChipProps {
 /** Small selectable pill. The pill is 32pt tall inside a 44pt touch target. */
 export const Chip = ({ label, selected, onPress }: ChipProps) => {
 	return (
-		<Pressable
+		<PressableScale
 			accessibilityRole="button"
 			accessibilityState={{ selected }}
 			onPress={onPress}
@@ -35,7 +37,7 @@ export const Chip = ({ label, selected, onPress }: ChipProps) => {
 					{label}
 				</AppText>
 			</View>
-		</Pressable>
+		</PressableScale>
 	);
 };
 

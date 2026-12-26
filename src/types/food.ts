@@ -92,6 +92,8 @@ export interface UserPreferences {
 	hasOnboarded: boolean;
 	notificationsEnabled: boolean;
 	devPerfMonitorEnabled: boolean;
+	/** Low-end phones: turns off decorative animation. */
+	liteMode: boolean;
 }
 
 /** Why sign-in or sign-up failed. The UI turns it into copy in the user's language. */

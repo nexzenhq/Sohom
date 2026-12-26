@@ -244,6 +244,8 @@ export const bn: Strings = {
 		searchRadius: "খোঁজার দূরত্ব",
 		notices: "অ্যাপের বার্তা",
 		noticesHint: "কোনো কাজের পর ছোট বার্তা",
+		liteMode: "লাইট মোড",
+		liteModeHint: "কম দামের ফোনের জন্য: চলমান ব্যাকগ্রাউন্ড বন্ধ করে",
 		perfMonitor: "ম্যাপ পারফরম্যান্স মনিটর",
 		perfMonitorHint: "শুধু ডেভেলপারদের জন্য: WebView সিঙ্কের তথ্য",
 		account: "অ্যাকাউন্ট",
@@ -253,6 +255,7 @@ export const bn: Strings = {
 	},
 
 	map: {
+		swipeToClose: "বন্ধ করতে নিচে টানুন",
 		locationOff: "লোকেশন বন্ধ",
 		weakGps: "জিপিএস সিগন্যাল দুর্বল",
 		finding: "আপনাকে খোঁজা হচ্ছে...",
@@ -374,6 +377,7 @@ export const bn: Strings = {
 		pickedUp: "সংগ্রহ হয়েছে",
 		notYet: "অপেক্ষায়",
 		none: "এখনো কেউ এই খাবার নেয়নি।",
+		demoPins: (pins) => `ডেমো পিন: ${num(pins)}`,
 	},
 
 	trip: {

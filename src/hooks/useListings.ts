@@ -87,7 +87,8 @@ export const useListings = () => {
 
 	const nearbyQuery = useQuery({
 		queryKey: listingKeys.nearby(origin, radiusKm),
-		queryFn: () => (origin ? listingsRepository.listNearby(origin, radiusKm) : []),
+		queryFn: () =>
+			origin ? listingsRepository.listNearby(origin, radiusKm, username) : [],
 		enabled: origin !== null,
 		placeholderData: keepPreviousData,
 		refetchInterval: (query) => untilNextExpiry(query.state.data ?? EMPTY_LISTINGS),
@@ -228,7 +229,7 @@ export const useListings = () => {
 
 	const resetMutation = useMutation({
 		...actionDefaults,
-		mutationFn: () => listingsRepository.resetDemoListings(coords),
+		mutationFn: () => listingsRepository.resetDemoListings(coords, username),
 		onSuccess: () => showNotice("info", t.notice.demoReset),
 	});
 
