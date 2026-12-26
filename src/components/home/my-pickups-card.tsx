@@ -1,6 +1,6 @@
 import { useRouter } from "expo-router";
 import { Linking, View } from "react-native";
-import Animated, { FadeIn, FadeOut, LinearTransition } from "react-native-reanimated";
+import Animated from "react-native-reanimated";
 
 import { useOpenDirections } from "@/components/listing-card";
 import { AppText } from "@/components/ui/AppText";
@@ -11,6 +11,7 @@ import type { ListingsPending } from "@/hooks/useListings";
 import { useNow } from "@/hooks/useNow";
 import { useStrings } from "@/i18n";
 import { minutesLeft, waitingPins } from "@/lib/listing-display";
+import { motion } from "@/lib/motion";
 import { MAX_TRIP_STOPS, orderStops, tripUrl } from "@/lib/trip";
 import { useLocationStore } from "@/stores/location-store";
 import { useNoticeStore } from "@/stores/notice-store";
@@ -59,9 +60,9 @@ export const MyPickupsCard = ({
 				// Confirmed or cancelled pickups fade out and the rest slide up.
 				<Animated.View
 					key={item.id}
-					entering={FadeIn.duration(200)}
-					exiting={FadeOut.duration(200)}
-					layout={LinearTransition.duration(200)}
+					entering={motion.fadeIn}
+					exiting={motion.fadeOut}
+					layout={motion.layout}
 					className="gap-1 border-t border-border pt-1"
 				>
 					<ListRow

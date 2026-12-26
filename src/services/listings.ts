@@ -1,6 +1,6 @@
 import { distanceKm } from "@/lib/geo";
 import { newPin } from "@/lib/pickup-code";
-import { buildDemoListings } from "@/services/demo-data";
+import { buildDemoListings, isDemoListing } from "@/services/demo-data";
 import { serial, storage } from "@/services/storage";
 import type {
 	ActivityEntry,
@@ -119,14 +119,46 @@ interface DemoSeed {
 	viewer: string | null;
 }
 
-/** Listings with expiry applied. Reads never write, except to seed an empty store. */
+/** Demo meals count as "around you" within this distance. */
+const DEMO_RADIUS_KM = 1.5;
+
+/**
+ * Adds demo listings when none are live near `seed.origin`, keeping the user's own.
+ * Their demo broadcast is left out if they already have a real one live.
+ */
+const withDemoListings = (stored: FoodListing[], seed: DemoSeed, now: number) => {
+	const live = normalizeExpiry(stored, now);
+	const hasDemoNearby = live.some(
+		(item) =>
+			isDemoListing(item) &&
+			isLive(item) &&
+			distanceKm(seed.origin, item.location) <= DEMO_RADIUS_KM,
+	);
+	if (hasDemoNearby) return null;
+
+	const ownLive = live.some((item) => item.serverName === seed.viewer && isLive(item));
+	const demo = buildDemoListings(seed.origin, seed.viewer).filter(
+		(item) => !(ownLive && item.serverName === seed.viewer),
+	);
+	// Real listings stay first, so a real broadcast still counts as the user's current one.
+	return [...stored.filter((item) => !isDemoListing(item)), ...demo];
+};
+
+/**
+ * Listings with expiry applied. Reads never write, except to seed demo data: into an
+ * empty store, and in dev builds whenever no demo meals are live nearby, so the app
+ * always has something to test against.
+ */
 const loadListings = async (seed?: DemoSeed): Promise<FoodListing[]> => {
+	const now = Date.now();
 	let stored = ((await storage.getListings()) as StoredListing[]).map(upgradeClaims);
-	if (stored.length === 0 && seed) {
-		stored = buildDemoListings(seed.origin, seed.viewer);
+	const seeded =
+		seed && (stored.length === 0 || __DEV__) ? withDemoListings(stored, seed, now) : null;
+	if (seeded) {
+		stored = seeded;
 		await storage.setListings(stored);
 	}
-	return normalizeExpiry(stored, Date.now());
+	return normalizeExpiry(stored, now);
 };
 
 /**

@@ -1,7 +1,7 @@
 import { useRouter } from "expo-router";
 import { useState, type ReactNode } from "react";
 import { ActivityIndicator, View } from "react-native";
-import Animated, { FadeInDown, LinearTransition } from "react-native-reanimated";
+import Animated from "react-native-reanimated";
 
 import { ListingCard } from "@/components/listing-card";
 import { AppText } from "@/components/ui/AppText";
@@ -16,6 +16,7 @@ import { useNow } from "@/hooks/useNow";
 import { useStrings } from "@/i18n";
 import { roleKey } from "@/lib/design-tokens";
 import { minutesLeft } from "@/lib/listing-display";
+import { motion } from "@/lib/motion";
 import { useLocationStore } from "@/stores/location-store";
 import type { FoodListing, FoodRole } from "@/types/food";
 
@@ -98,13 +99,8 @@ export const ExploreList = ({
 				</Card>
 			) : (
 				<View className="gap-2">
-					{listings.map((item, index) => (
-						// Short stagger, capped so long lists don't keep animating in.
-						<Animated.View
-							key={item.id}
-							entering={FadeInDown.delay(Math.min(index, 6) * 40).duration(220)}
-							layout={LinearTransition.duration(200)}
-						>
+					{listings.map((item) => (
+						<Animated.View key={item.id} entering={motion.fadeIn} layout={motion.layout}>
 							{item.id === selectedId ? (
 								<ListingCard listing={item} onClose={() => setSelectedId(null)} />
 							) : (

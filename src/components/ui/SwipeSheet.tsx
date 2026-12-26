@@ -2,20 +2,17 @@ import type { ReactNode } from "react";
 import { View } from "react-native";
 import { GestureDetector, usePanGesture } from "react-native-gesture-handler";
 import Animated, {
-	FadeOutDown,
-	ReduceMotion,
-	SlideInDown,
 	useAnimatedStyle,
 	useSharedValue,
-	withSpring,
 	withTiming,
 } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 
+import { motion, timing } from "@/lib/motion";
+
 /** Past this drag (pt) or fling speed (pt/s), letting go closes the sheet. */
 const CLOSE_DISTANCE = 110;
 const CLOSE_VELOCITY = 900;
-const SPRING = { damping: 20, stiffness: 260, reduceMotion: ReduceMotion.System };
 
 export interface SwipeSheetProps {
 	children: ReactNode;
@@ -40,14 +37,10 @@ export const SwipeSheet = ({ children, onDismiss, handleLabel }: SwipeSheetProps
 		},
 		onDeactivate: (e) => {
 			if (e.translationY > CLOSE_DISTANCE || e.velocityY > CLOSE_VELOCITY) {
-				offset.value = withTiming(
-					600,
-					{ duration: 180, reduceMotion: ReduceMotion.System },
-					() => scheduleOnRN(onDismiss),
-				);
+				offset.value = withTiming(600, timing.fast, () => scheduleOnRN(onDismiss));
 				return;
 			}
-			offset.value = withSpring(0, SPRING);
+			offset.value = withTiming(0, timing.base);
 		},
 	});
 
@@ -55,11 +48,7 @@ export const SwipeSheet = ({ children, onDismiss, handleLabel }: SwipeSheetProps
 
 	return (
 		<GestureDetector gesture={pan}>
-			<Animated.View
-				entering={SlideInDown.springify().damping(20)}
-				exiting={FadeOutDown.duration(160)}
-				style={style}
-			>
+			<Animated.View entering={motion.riseIn} exiting={motion.sinkOut} style={style}>
 				<View
 					accessible
 					accessibilityLabel={handleLabel}

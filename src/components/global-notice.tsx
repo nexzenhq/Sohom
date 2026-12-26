@@ -1,18 +1,15 @@
 import { View } from "react-native";
 import { GestureDetector, usePanGesture } from "react-native-gesture-handler";
 import Animated, {
-	FadeInUp,
-	FadeOutUp,
-	ReduceMotion,
 	useAnimatedStyle,
 	useSharedValue,
-	withSpring,
 	withTiming,
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { scheduleOnRN } from "react-native-worklets";
 
 import { Notice } from "@/components/ui/Notice";
+import { motion, timing } from "@/lib/motion";
 import { useNoticeStore } from "@/stores/notice-store";
 import type { UiNotice } from "@/types/food";
 
@@ -35,14 +32,12 @@ const SwipeableNotice = ({
 		},
 		onDeactivate: (e) => {
 			if (Math.abs(e.translationX) > SWIPE_DISTANCE) {
-				offset.value = withTiming(
-					Math.sign(e.translationX) * 500,
-					{ duration: 160, reduceMotion: ReduceMotion.System },
-					() => scheduleOnRN(onDismiss),
+				offset.value = withTiming(Math.sign(e.translationX) * 500, timing.fast, () =>
+					scheduleOnRN(onDismiss),
 				);
 				return;
 			}
-			offset.value = withSpring(0, { damping: 20, reduceMotion: ReduceMotion.System });
+			offset.value = withTiming(0, timing.base);
 		},
 	});
 	const style = useAnimatedStyle(() => ({
@@ -52,11 +47,7 @@ const SwipeableNotice = ({
 
 	return (
 		<GestureDetector gesture={pan}>
-			<Animated.View
-				entering={FadeInUp.duration(200)}
-				exiting={FadeOutUp.duration(160)}
-				style={style}
-			>
+			<Animated.View entering={motion.dropIn} exiting={motion.liftOut} style={style}>
 				<Notice notice={notice} onDismiss={onDismiss} />
 			</Animated.View>
 		</GestureDetector>
