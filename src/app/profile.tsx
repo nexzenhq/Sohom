@@ -37,6 +37,7 @@ const ProfileScreen = () => {
 	const setAvatarUri = useSessionStore((s) => s.setAvatarUri);
 	const defaultRole = usePreferencesStore((s) => s.defaultRole);
 	const notificationsEnabled = usePreferencesStore((s) => s.notificationsEnabled);
+	const liteMode = usePreferencesStore((s) => s.liteMode);
 	const devPerfMonitorEnabled = usePreferencesStore((s) => s.devPerfMonitorEnabled);
 	const language = usePreferencesStore((s) => s.language);
 	const updatePreferences = usePreferencesStore((s) => s.updatePreferences);
@@ -219,6 +220,14 @@ const ProfileScreen = () => {
 					subtitle={t.profile.noticesHint}
 					value={notificationsEnabled}
 					onValueChange={(val) => updatePreferences({ notificationsEnabled: val })}
+				/>
+
+				<SwitchRow
+					icon="leaf-outline"
+					title={t.profile.liteMode}
+					subtitle={t.profile.liteModeHint}
+					value={liteMode}
+					onValueChange={(val) => updatePreferences({ liteMode: val })}
 				/>
 
 				<ListRow

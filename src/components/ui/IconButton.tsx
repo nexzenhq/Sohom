@@ -1,6 +1,6 @@
-import { Pressable } from "react-native";
-
 import { cn } from "@/lib/cn";
+
+import { PressableScale } from "./PressableScale";
 
 import { Icon, type IconName } from "./styled";
 
@@ -34,7 +34,7 @@ export const IconButton = ({
 }: IconButtonProps) => {
 	const [containerClass, iconClass] = VARIANT_CLASSES[variant];
 	return (
-		<Pressable
+		<PressableScale
 			accessibilityRole="button"
 			accessibilityLabel={accessibilityLabel}
 			disabled={disabled}
@@ -49,6 +49,6 @@ export const IconButton = ({
 			)}
 		>
 			<Icon name={icon} size={size === "large" ? 24 : 20} colorClassName={iconClass} />
-		</Pressable>
+		</PressableScale>
 	);
 };

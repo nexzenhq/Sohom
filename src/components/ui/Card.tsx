@@ -1,7 +1,9 @@
 import type { ReactNode } from "react";
-import { Pressable, View } from "react-native";
+import { View } from "react-native";
 
 import { cn } from "@/lib/cn";
+
+import { PressableScale } from "./PressableScale";
 
 export interface CardProps {
 	children: ReactNode;
@@ -30,7 +32,8 @@ export const Card = ({
 	if (!onPress) return <View className={classes}>{children}</View>;
 
 	return (
-		<Pressable
+		<PressableScale
+			pressedScale={0.98}
 			accessibilityRole="button"
 			accessibilityLabel={accessibilityLabel}
 			accessibilityState={{ selected }}
@@ -38,6 +41,6 @@ export const Card = ({
 			className={cn(classes, "active:opacity-80")}
 		>
 			{children}
-		</Pressable>
+		</PressableScale>
 	);
 };

@@ -25,6 +25,15 @@ export type ListingStatus = "active" | "paused" | "claimed" | "expired";
 export const FOOD_TAGS = ["veg", "halal", "sealed", "nuts"] as const;
 export type FoodTag = (typeof FOOD_TAGS)[number];
 
+/** One claimed serving. The PIN (or its QR) confirms the handoff. */
+export interface Claim {
+	id: string;
+	claimer: string;
+	pin: string;
+	/** Set when the server confirms the PIN. */
+	pickedUpAt: number | null;
+}
+
 export interface FoodListing {
 	id: string;
 	title: string;
@@ -36,7 +45,8 @@ export interface FoodListing {
 	status: ListingStatus;
 	createdAt: number;
 	expiresAt: number;
-	claimedBy: string[];
+	/** One entry per claimed serving. */
+	claims: Claim[];
 	/** Optional: listings saved before tags existed have none. */
 	tags?: FoodTag[];
 	distanceKm?: number;
@@ -50,7 +60,8 @@ export type MutationType =
 	| "pause"
 	| "resume"
 	| "claim"
-	| "unclaim";
+	| "unclaim"
+	| "pickup";
 
 export interface QueuedMutation {
 	id: string;
@@ -81,6 +92,8 @@ export interface UserPreferences {
 	hasOnboarded: boolean;
 	notificationsEnabled: boolean;
 	devPerfMonitorEnabled: boolean;
+	/** Low-end phones: turns off decorative animation. */
+	liteMode: boolean;
 }
 
 /** Why sign-in or sign-up failed. The UI turns it into copy in the user's language. */

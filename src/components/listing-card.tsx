@@ -15,6 +15,7 @@ import {
 	directionsUrl,
 	isExpiringSoon,
 	minutesLeft,
+	waitingPins,
 } from "@/lib/listing-display";
 import { isLive } from "@/services/listings";
 import { useNoticeStore } from "@/stores/notice-store";
@@ -38,6 +39,23 @@ export const ListingBadges = ({ listing }: { listing: FoodListing }) => {
 				<Badge key={tag} label={t.tags[tag]} tone="accent" />
 			))}
 		</View>
+	);
+};
+
+/** Server's way into the handoff screen, with how many pickups are still waiting. */
+export const ConfirmPickupButton = ({ listing }: { listing: FoodListing }) => {
+	const t = useStrings();
+	const router = useRouter();
+	if (listing.claims.length === 0) return null;
+	const waiting = listing.claims.filter((c) => c.pickedUpAt === null).length;
+	return (
+		<Button
+			fullWidth
+			tone={waiting > 0 ? "primary" : "secondary"}
+			icon="checkmark-done-outline"
+			label={`${t.handoff.confirm} · ${t.handoff.waiting(waiting)}`}
+			onPress={() => router.push({ pathname: "/handoff", params: { id: listing.id } })}
+		/>
 	);
 };
 
@@ -87,9 +105,7 @@ export const ListingCard = ({ listing, onClose }: ListingCardProps) => {
 	} = useListings();
 
 	const isMine = listing.serverName === username;
-	const myClaims = username
-		? listing.claimedBy.filter((name) => name === username).length
-		: 0;
+	const myPins = waitingPins(listing, username);
 	const openBroadcastForm = (id?: string) =>
 		router.push({ pathname: "/broadcast", params: id ? { id } : {} });
 
@@ -126,24 +142,40 @@ export const ListingCard = ({ listing, onClose }: ListingCardProps) => {
 			) : null}
 
 			{isMine ? (
-				<BroadcastActions
-					broadcast={listing}
-					pending={pending}
-					onTogglePause={() =>
-						togglePauseBroadcast(listing.id, listing.status !== "paused")
-					}
-					onExtend={() => extendBroadcast(listing.id)}
-					onEdit={() => openBroadcastForm(listing.id)}
-					onRenew={() => renewBroadcast(listing.id)}
-					onStartNew={() => openBroadcastForm()}
-				/>
-			) : myClaims > 0 && username ? (
+				<>
+					<BroadcastActions
+						broadcast={listing}
+						pending={pending}
+						onTogglePause={() =>
+							togglePauseBroadcast(listing.id, listing.status !== "paused")
+						}
+						onExtend={() => extendBroadcast(listing.id)}
+						onEdit={() => openBroadcastForm(listing.id)}
+						onRenew={() => renewBroadcast(listing.id)}
+						onStartNew={() => openBroadcastForm()}
+					/>
+					<ConfirmPickupButton listing={listing} />
+				</>
+			) : myPins.length > 0 && username ? (
 				<View className="gap-2">
-					<Badge label={t.claim.youClaimed(myClaims)} tone="success" dot />
+					<View className="flex-row flex-wrap items-center gap-2">
+						<Badge label={t.claim.youClaimed(myPins.length)} tone="success" dot />
+						<AppText variant="callout" className="font-sans-semibold">
+							{myPins.map((pin) => t.handoff.pin(pin)).join(" · ")}
+						</AppText>
+					</View>
+					<Button
+						fullWidth
+						tone="primary"
+						icon="qr-code-outline"
+						label={t.handoff.showCode}
+						onPress={() =>
+							router.push({ pathname: "/pickup-code", params: { id: listing.id } })
+						}
+					/>
 					<View className="flex-row gap-2">
 						<Button
 							className="flex-1 px-3"
-							tone="primary"
 							icon="navigate-outline"
 							label={t.claim.directions}
 							onPress={() => openDirections(listing)}

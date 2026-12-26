@@ -1,6 +1,7 @@
 import { useRouter } from "expo-router";
 import { useState, type ReactNode } from "react";
 import { ActivityIndicator, View } from "react-native";
+import Animated from "react-native-reanimated";
 
 import { ListingCard } from "@/components/listing-card";
 import { AppText } from "@/components/ui/AppText";
@@ -15,6 +16,7 @@ import { useNow } from "@/hooks/useNow";
 import { useStrings } from "@/i18n";
 import { roleKey } from "@/lib/design-tokens";
 import { minutesLeft } from "@/lib/listing-display";
+import { motion } from "@/lib/motion";
 import { useLocationStore } from "@/stores/location-store";
 import type { FoodListing, FoodRole } from "@/types/food";
 
@@ -97,30 +99,28 @@ export const ExploreList = ({
 				</Card>
 			) : (
 				<View className="gap-2">
-					{listings.map((item) =>
-						item.id === selectedId ? (
-							<ListingCard
-								key={item.id}
-								listing={item}
-								onClose={() => setSelectedId(null)}
-							/>
-						) : (
-							<Card key={item.id} className="px-4 py-1">
-								<ListRow
-									icon="restaurant-outline"
-									title={item.title}
-									subtitle={[
-										item.distanceKm !== undefined
-											? t.kmAway(item.distanceKm.toFixed(1))
-											: t.common.nearby,
-										t.left(item.remainingServings),
-										t.timeLeft(minutesLeft(item, now)),
-									].join(" · ")}
-									onPress={() => setSelectedId(item.id)}
-								/>
-							</Card>
-						),
-					)}
+					{listings.map((item) => (
+						<Animated.View key={item.id} entering={motion.fadeIn} layout={motion.layout}>
+							{item.id === selectedId ? (
+								<ListingCard listing={item} onClose={() => setSelectedId(null)} />
+							) : (
+								<Card className="px-4 py-1">
+									<ListRow
+										icon="restaurant-outline"
+										title={item.title}
+										subtitle={[
+											item.distanceKm !== undefined
+												? t.kmAway(item.distanceKm.toFixed(1))
+												: t.common.nearby,
+											t.left(item.remainingServings),
+											t.timeLeft(minutesLeft(item, now)),
+										].join(" · ")}
+										onPress={() => setSelectedId(item.id)}
+									/>
+								</Card>
+							)}
+						</Animated.View>
+					))}
 				</View>
 			)}
 		</Screen>

@@ -1,6 +1,8 @@
-import { ActivityIndicator, Pressable } from "react-native";
+import { ActivityIndicator } from "react-native";
 
 import { cn } from "@/lib/cn";
+
+import { PressableScale } from "./PressableScale";
 
 import { AppText } from "./AppText";
 import { Icon, type IconName } from "./styled";
@@ -43,7 +45,7 @@ export const Button = ({
 	const inactive = Boolean(disabled || loading);
 
 	return (
-		<Pressable
+		<PressableScale
 			accessibilityRole="button"
 			accessibilityLabel={label}
 			accessibilityHint={accessibilityHint}
@@ -74,6 +76,6 @@ export const Button = ({
 			>
 				{label}
 			</AppText>
-		</Pressable>
+		</PressableScale>
 	);
 };

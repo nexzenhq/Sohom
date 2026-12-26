@@ -55,6 +55,10 @@ GoogleService-Info.plist
 *.apk
 *.aab
 *.ipa
+*.hprof
+
+# test coverage
+coverage/
 
 # personal agent settings
 .claude/settings.local.json

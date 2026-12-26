@@ -1,11 +1,26 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
 import type { FoodListing, QueuedMutation, UserAccount } from "@/types/food";
+import type { VolunteerEvent } from "@/types/volunteer";
+
+let queue: Promise<unknown> = Promise.resolve();
+
+/**
+ * Runs storage tasks one at a time. AsyncStorage has no transactions, so two
+ * overlapping read-modify-writes would otherwise lose one of the changes.
+ * Tasks must not call `serial` themselves, or they wait on their own turn.
+ */
+export const serial = <T>(task: () => Promise<T>): Promise<T> => {
+	const run = queue.then(task, task);
+	queue = run.catch(() => undefined);
+	return run;
+};
 
 const KEYS = {
 	listings: "@food_service/listings",
 	mutations: "@food_service/queued_mutations",
 	accounts: "@food_service/accounts",
+	volunteerEvents: "@food_service/volunteer_events",
 } as const;
 
 const readJson = async <T>(key: string, fallback: T): Promise<T> => {
@@ -44,6 +59,11 @@ export const storage = {
 			// Ignore storage errors on cache reset.
 		}
 	},
+
+	/** Null until the first save, so the demo event is seeded only once. */
+	getVolunteerEvents: () => readJson<VolunteerEvent[] | null>(KEYS.volunteerEvents, null),
+	setVolunteerEvents: (events: VolunteerEvent[]) =>
+		writeJson(KEYS.volunteerEvents, events),
 
 	getAccounts: () => readJson<UserAccount[]>(KEYS.accounts, []),
 	saveAccount: async (account: UserAccount) => {

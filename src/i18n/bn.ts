@@ -6,6 +6,34 @@ const BN_DIGITS = "০১২৩৪৫৬৭৮৯";
 const num = (n: number | string) =>
 	String(n).replace(/[0-9]/g, (digit) => BN_DIGITS[Number(digit)] ?? digit);
 
+const WEEKDAYS = ["রবি", "সোম", "মঙ্গল", "বুধ", "বৃহস্পতি", "শুক্র", "শনি"];
+const MONTHS = [
+	"জানুয়ারি",
+	"ফেব্রুয়ারি",
+	"মার্চ",
+	"এপ্রিল",
+	"মে",
+	"জুন",
+	"জুলাই",
+	"আগস্ট",
+	"সেপ্টেম্বর",
+	"অক্টোবর",
+	"নভেম্বর",
+	"ডিসেম্বর",
+];
+
+/** Bangla names the part of the day instead of AM/PM. */
+const dayPart = (hour: number) =>
+	hour >= 4 && hour < 12
+		? "সকাল"
+		: hour < 15 && hour >= 12
+			? "দুপুর"
+			: hour >= 15 && hour < 18
+				? "বিকাল"
+				: hour >= 18 && hour < 20
+					? "সন্ধ্যা"
+					: "রাত";
+
 /** Bangla UI copy. Drafted by Claude; have a native speaker review before release. */
 export const bn: Strings = {
 	num,
@@ -16,6 +44,15 @@ export const bn: Strings = {
 		min < 60
 			? `${num(min)} মিনিট বাকি`
 			: `${num(Math.floor(min / 60))} ঘণ্টা ${num(min % 60)} মিনিট বাকি`,
+	clock: (ms) => {
+		const d = new Date(ms);
+		const h = d.getHours();
+		return `${dayPart(h)} ${num(h % 12 || 12)}:${num(String(d.getMinutes()).padStart(2, "0"))}`;
+	},
+	day: (ms) => {
+		const d = new Date(ms);
+		return `${WEEKDAYS[d.getDay()]}, ${num(d.getDate())} ${MONTHS[d.getMonth()]}`;
+	},
 
 	common: {
 		goBack: "ফিরে যান",
@@ -152,6 +189,7 @@ export const bn: Strings = {
 			resume: (title) => `আবার চালু করেছেন: ${title}`,
 			claim: (title) => `১ প্লেট নিয়েছেন: ${title}`,
 			unclaim: (title) => `নেওয়া বাতিল: ${title}`,
+			pickup: (title) => `সংগ্রহ হয়েছে: ${title}`,
 		},
 	},
 
@@ -161,6 +199,16 @@ export const bn: Strings = {
 		actionFailed: "কিছু একটা সমস্যা হয়েছে। আবার চেষ্টা করুন।",
 		claimCancelled: "নেওয়া বাতিল হয়েছে। প্লেটটি এখন অন্যরা নিতে পারবেন।",
 		cantOpenMaps: "এই ফোনে ম্যাপ খোলা যায়নি।",
+		pickupConfirmed: (n) =>
+			n === 1 ? "সংগ্রহ নিশ্চিত হয়েছে। ধন্যবাদ!" : `${num(n)}টি সংগ্রহ নিশ্চিত হয়েছে। ধন্যবাদ!`,
+		pinNoMatch: "এই পিনের সাথে অপেক্ষমাণ কোনো সংগ্রহ মেলেনি।",
+		notSohomCode: "এটি সহমের পিকআপ কোড নয়।",
+		wrongMeal: "এই কোডটি অন্য খাবারের জন্য।",
+		signedUp: "আপনি যুক্ত হয়েছেন। ধন্যবাদ!",
+		leftShift: "আপনি শিফট থেকে সরে গেছেন।",
+		eventCreated: "ইভেন্ট তৈরি হয়েছে।",
+		eventDeleted: "ইভেন্ট মুছে ফেলা হয়েছে।",
+		shiftFull: "শিফটটি এইমাত্র পূর্ণ হয়ে গেছে।",
 		expiredNow: "পোস্টের মেয়াদ শেষ করা হয়েছে (ডেভ)।",
 		extended: "পোস্টের সময় ৩০ মিনিট বাড়ানো হয়েছে।",
 		renewed: "পোস্ট আরও ১ ঘণ্টার জন্য নবায়ন হয়েছে।",
@@ -196,6 +244,8 @@ export const bn: Strings = {
 		searchRadius: "খোঁজার দূরত্ব",
 		notices: "অ্যাপের বার্তা",
 		noticesHint: "কোনো কাজের পর ছোট বার্তা",
+		liteMode: "লাইট মোড",
+		liteModeHint: "কম দামের ফোনের জন্য: চলমান ব্যাকগ্রাউন্ড বন্ধ করে",
 		perfMonitor: "ম্যাপ পারফরম্যান্স মনিটর",
 		perfMonitorHint: "শুধু ডেভেলপারদের জন্য: WebView সিঙ্কের তথ্য",
 		account: "অ্যাকাউন্ট",
@@ -205,6 +255,7 @@ export const bn: Strings = {
 	},
 
 	map: {
+		swipeToClose: "বন্ধ করতে নিচে টানুন",
 		locationOff: "লোকেশন বন্ধ",
 		weakGps: "জিপিএস সিগন্যাল দুর্বল",
 		finding: "আপনাকে খোঁজা হচ্ছে...",
@@ -285,6 +336,7 @@ export const bn: Strings = {
 		safety: "খাবার নিরাপত্তার টিপস",
 		support: "গ্রাহক সেবা",
 		contacts: "জরুরি ও দরকারি নম্বর",
+		volunteer: "স্বেচ্ছাসেবী শিফট",
 		report: "সমস্যা জানান",
 		contactUs: "সহমের সাথে যোগাযোগ",
 		signOut: "লগ আউট",
@@ -304,6 +356,68 @@ export const bn: Strings = {
 		fire: "ফায়ার সার্ভিস স্টেশন",
 		ngo: "খাদ্য সহায়তা এনজিও",
 		call: (name) => `${name}-এ কল করুন`,
+	},
+
+	handoff: {
+		pin: (pin) => `পিন ${num(pin)}`,
+		showCode: "পিকআপ কোড দেখান",
+		codeTitle: "আপনার পিকআপ কোড",
+		codeHint: "যিনি খাবার দিচ্ছেন তাকে এটি দেখান। তিনি কোডটি স্ক্যান করবেন বা পিন লিখবেন।",
+		offline: "আপনার ফোনে সংরক্ষিত, তাই ইন্টারনেট ছাড়াও কাজ করে।",
+		confirm: "সংগ্রহ নিশ্চিত করুন",
+		waiting: (n) => `${num(n)} জন অপেক্ষায়`,
+		title: "সংগ্রহ নিশ্চিত করুন",
+		enterPin: "৪ অঙ্কের পিন লিখুন",
+		check: "নিশ্চিত করুন",
+		scan: "QR কোড স্ক্যান করুন",
+		stopScan: "স্ক্যান বন্ধ করুন",
+		cameraNeeded: "পিকআপ কোড স্ক্যান করতে ক্যামেরার অনুমতি দিন।",
+		allowCamera: "ক্যামেরার অনুমতি দিন",
+		pickupN: (n) => `সংগ্রহ #${num(n)}`,
+		pickedUp: "সংগ্রহ হয়েছে",
+		notYet: "অপেক্ষায়",
+		none: "এখনো কেউ এই খাবার নেয়নি।",
+		demoPins: (pins) => `ডেমো পিন: ${num(pins)}`,
+	},
+
+	trip: {
+		plan: (n) => `যাত্রা সাজান (${num(n)}টি স্টপ)`,
+		hint: (max) => `কাছেরটি আগে, এক Google Maps রুটে (সর্বোচ্চ ${num(max)}টি স্টপ)।`,
+	},
+
+	volunteer: {
+		title: "স্বেচ্ছাসেবী শিফট",
+		demo: "ডেমো: সহমের শেয়ার্ড সার্ভার না আসা পর্যন্ত ইভেন্টগুলো শুধু এই ফোনে থাকে।",
+		create: "ইভেন্ট তৈরি করুন",
+		empty: "সামনে কোনো ইভেন্ট নেই।",
+		organizing: "আপনি আয়োজক",
+		by: (name) => `আয়োজক ${name}`,
+		filled: (n, of) => `${num(n)}/${num(of)} পূর্ণ`,
+		signUp: "যুক্ত হন",
+		leave: "সরে যান",
+		full: "পূর্ণ",
+		delete: "ইভেন্ট মুছুন",
+		signedOut: "শিফটে যুক্ত হতে সাইন ইন করুন।",
+		formTitle: "নতুন স্বেচ্ছাসেবী ইভেন্ট",
+		name: "ইভেন্টের নাম",
+		namePlaceholder: "যেমন: বিয়ের বাড়তি খাবার বিতরণ",
+		place: "স্থান",
+		placePlaceholder: "যেমন: কমিউনিটি সেন্টার হল",
+		notes: "নোট",
+		notesPlaceholder: "স্বেচ্ছাসেবীরা কী করবেন?",
+		day: "দিন",
+		today: "আজ",
+		tomorrow: "আগামীকাল",
+		startTime: "প্রথম শিফট শুরু",
+		shiftLength: "শিফটের দৈর্ঘ্য",
+		hours: (n) => `${num(n)} ঘণ্টা`,
+		shiftCount: "শিফটের সংখ্যা",
+		slots: "প্রতি শিফটে স্বেচ্ছাসেবী",
+		earlier: "আগে",
+		later: "পরে",
+		fewer: "কম",
+		more: "বেশি",
+		needName: "নাম ও স্থান লিখুন, আর এমন সময় বেছে নিন যা এখনো পার হয়নি।",
 	},
 
 	error: {

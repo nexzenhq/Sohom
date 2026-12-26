@@ -1,6 +1,10 @@
-import { storage } from "@/services/storage";
+import { distanceKm } from "@/lib/geo";
+import { newPin } from "@/lib/pickup-code";
+import { buildDemoListings, isDemoListing } from "@/services/demo-data";
+import { serial, storage } from "@/services/storage";
 import type {
 	ActivityEntry,
+	Claim,
 	FoodListing,
 	FoodTag,
 	GeoPoint,
@@ -8,31 +12,10 @@ import type {
 	UserStats,
 } from "@/types/food";
 
-const EARTH_RADIUS_KM = 6371;
 const DEFAULT_TTL_MS = 60 * 60 * 1000;
 const EXTEND_TTL_MS = 30 * 60 * 1000;
 /** An expired broadcast can be renewed for this long. Older food should be posted fresh. */
 const RENEW_WINDOW_MS = 2 * 60 * 60 * 1000;
-
-const toRad = (deg: number): number => {
-	return (deg * Math.PI) / 180;
-};
-
-/**
- * Computes great-circle distance in kilometers between two coordinates.
- */
-const haversineDistanceKm = (a: GeoPoint, b: GeoPoint): number => {
-	const dLat = toRad(b.latitude - a.latitude);
-	const dLon = toRad(b.longitude - a.longitude);
-	const lat1 = toRad(a.latitude);
-	const lat2 = toRad(b.latitude);
-
-	const h =
-		Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-		Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLon / 2) * Math.sin(dLon / 2);
-
-	return 2 * EARTH_RADIUS_KM * Math.atan2(Math.sqrt(h), Math.sqrt(1 - h));
-};
 
 /** Live listings are on the map (active or paused) and still count down to expiry. */
 export const isLive = (listing: FoodListing): boolean =>
@@ -59,12 +42,20 @@ export interface CreateBroadcastInput extends BroadcastDetails {
 }
 
 export interface ListingsRepository {
-	listNearby: (origin: GeoPoint, radiusKm: number) => Promise<FoodListing[]>;
+	/** `viewer` only matters to the local mock, which seeds demo data for them. */
+	listNearby: (
+		origin: GeoPoint,
+		radiusKm: number,
+		viewer: string | null,
+	) => Promise<FoodListing[]>;
 	/** The user's live broadcast, or a recently expired one they can still renew. */
 	getCurrentBroadcastForUser: (username: string) => Promise<FoodListing | null>;
 	getStatsForUser: (username: string) => Promise<UserStats>;
 	getRecentActivity: (limit?: number) => Promise<ActivityEntry[]>;
-	resetDemoListings: (origin?: GeoPoint | null) => Promise<FoodListing[]>;
+	resetDemoListings: (
+		origin: GeoPoint | null,
+		viewer: string | null,
+	) => Promise<FoodListing[]>;
 	createBroadcast: (input: CreateBroadcastInput) => Promise<FoodListing>;
 	/** Edits a live broadcast. Servings never drop below what was already claimed. */
 	updateBroadcast: (id: string, details: BroadcastDetails) => Promise<FoodListing | null>;
@@ -75,51 +66,20 @@ export interface ListingsRepository {
 	claimListing: (id: string, claimerName: string) => Promise<FoodListing | null>;
 	/** Gives one of the user's claimed servings back. */
 	cancelClaim: (id: string, claimerName: string) => Promise<FoodListing | null>;
-	/** Listings the user claimed from whose pickup window is still open, soonest first. */
+	/** Listings where the user still has a serving to pick up, soonest window first. */
 	getClaimsForUser: (username: string) => Promise<FoodListing[]>;
+	/**
+	 * The server confirms handoffs by PIN (typed, or several from a scanned QR).
+	 * Returns null when no waiting claim matches, so a wrong PIN changes nothing.
+	 */
+	confirmPickup: (
+		id: string,
+		serverName: string,
+		pins: string[],
+	) => Promise<FoodListing | null>;
 	/** Dev only, like resetDemoListings: expires a live broadcast now to test renewing. */
 	expireBroadcastNow: (id: string) => Promise<FoodListing | null>;
 }
-
-const buildSeedListings = (origin: GeoPoint): FoodListing[] => {
-	const now = Date.now();
-	return [
-		{
-			id: "seed-community-kitchen",
-			title: "Community Kitchen Meals",
-			description: "Warm rice & curry boxes ready for pickup.",
-			servings: 12,
-			remainingServings: 8,
-			serverName: "chef_rahim",
-			location: {
-				latitude: origin.latitude + 0.0022,
-				longitude: origin.longitude + 0.0018,
-			},
-			status: "active",
-			createdAt: now - 10 * 60 * 1000,
-			expiresAt: now + 90 * 60 * 1000,
-			claimedBy: [],
-			tags: ["halal"],
-		},
-		{
-			id: "seed-local-share",
-			title: "Local Food Share",
-			description: "Fresh sandwiches and fruit packs.",
-			servings: 6,
-			remainingServings: 4,
-			serverName: "maya_kitchen",
-			location: {
-				latitude: origin.latitude - 0.0019,
-				longitude: origin.longitude + 0.0025,
-			},
-			status: "active",
-			createdAt: now - 15 * 60 * 1000,
-			expiresAt: now + 60 * 60 * 1000,
-			claimedBy: [],
-			tags: ["veg", "sealed"],
-		},
-	];
-};
 
 /** Paused listings expire too: food on hold is still past its pickup window. */
 const normalizeExpiry = (listings: FoodListing[], now: number): FoodListing[] => {
@@ -131,27 +91,74 @@ const normalizeExpiry = (listings: FoodListing[], now: number): FoodListing[] =>
 	});
 };
 
-let queue: Promise<unknown> = Promise.resolve();
+/** Listings saved before PIN handoffs stored claimers as a plain name list. */
+type StoredListing = FoodListing & { claimedBy?: string[] };
 
-/**
- * Runs storage tasks one at a time. AsyncStorage has no transactions, so two
- * overlapping read-modify-writes would otherwise lose one of the changes.
- * Tasks must not call `serial` themselves, or they wait on their own turn.
- */
-const serial = <T>(task: () => Promise<T>): Promise<T> => {
-	const run = queue.then(task, task);
-	queue = run.catch(() => undefined);
-	return run;
+const upgradeClaims = (item: StoredListing): FoodListing => {
+	if (item.claims) return item;
+	const claims: Claim[] = [];
+	for (const [i, claimer] of (item.claimedBy ?? []).entries()) {
+		claims.push({
+			id: `${item.id}-legacy-${i}`,
+			claimer,
+			pin: newPin(claims.map((c) => c.pin)),
+			pickedUpAt: null,
+		});
+	}
+	const { claimedBy: _legacy, ...rest } = item;
+	return { ...rest, claims };
 };
 
-/** Listings with expiry applied. Reads never write, except to seed an empty store. */
-const loadListings = async (seedOrigin?: GeoPoint): Promise<FoodListing[]> => {
-	let stored = await storage.getListings();
-	if (stored.length === 0 && seedOrigin) {
-		stored = buildSeedListings(seedOrigin);
+/** True while this person still has a serving to pick up here. */
+const isWaitingFor = (claim: Claim, username: string) =>
+	claim.claimer === username && claim.pickedUpAt === null;
+
+/** Where and for whom to seed demo data when the store is empty. */
+interface DemoSeed {
+	origin: GeoPoint;
+	viewer: string | null;
+}
+
+/** Demo meals count as "around you" within this distance. */
+const DEMO_RADIUS_KM = 1.5;
+
+/**
+ * Adds demo listings when none are live near `seed.origin`, keeping the user's own.
+ * Their demo broadcast is left out if they already have a real one live.
+ */
+const withDemoListings = (stored: FoodListing[], seed: DemoSeed, now: number) => {
+	const live = normalizeExpiry(stored, now);
+	const hasDemoNearby = live.some(
+		(item) =>
+			isDemoListing(item) &&
+			isLive(item) &&
+			distanceKm(seed.origin, item.location) <= DEMO_RADIUS_KM,
+	);
+	if (hasDemoNearby) return null;
+
+	const ownLive = live.some((item) => item.serverName === seed.viewer && isLive(item));
+	const demo = buildDemoListings(seed.origin, seed.viewer).filter(
+		(item) => !(ownLive && item.serverName === seed.viewer),
+	);
+	// Real listings stay first, so a real broadcast still counts as the user's current one.
+	return [...stored.filter((item) => !isDemoListing(item)), ...demo];
+};
+
+/**
+ * Listings with expiry applied. Reads never write, except to seed demo data: into an
+ * empty store, and in dev builds whenever no demo meals are live nearby, so the app
+ * always has something to test against.
+ */
+const loadListings = async (seed?: DemoSeed): Promise<FoodListing[]> => {
+	const now = Date.now();
+	let stored = ((await storage.getListings()) as StoredListing[]).map(upgradeClaims);
+	const seeded =
+		seed && (stored.length === 0 || __DEV__) ? withDemoListings(stored, seed, now) : null;
+	if (seeded) {
+		stored = seeded;
 		await storage.setListings(stored);
 	}
-	return normalizeExpiry(stored, Date.now());
+	return normalizeExpiry(stored, now);
 };
 
 /**
@@ -179,14 +186,14 @@ const updateListing = (
 
 /** Local AsyncStorage mock. Swap in a real backend behind the same interface. */
 export const listingsRepository: ListingsRepository = {
-	listNearby: (origin, radiusKm) =>
+	listNearby: (origin, radiusKm, viewer) =>
 		serial(async () => {
-			const all = await loadListings(origin);
+			const all = await loadListings({ origin, viewer });
 			return all
 				.filter(isLive)
 				.map((item) => ({
 					...item,
-					distanceKm: haversineDistanceKm(origin, item.location),
+					distanceKm: distanceKm(origin, item.location),
 				}))
 				.filter((item) => item.distanceKm <= radiusKm)
 				.sort((a, b) => a.distanceKm - b.distanceKm);
@@ -216,7 +223,7 @@ export const listingsRepository: ListingsRepository = {
 					mealsShared += item.servings - item.remainingServings;
 					if (isLive(item)) activeBroadcasts += 1;
 				}
-				servingsClaimed += item.claimedBy.filter((c) => c === username).length;
+				servingsClaimed += item.claims.filter((c) => c.claimer === username).length;
 			}
 
 			return { mealsShared, servingsClaimed, activeBroadcasts };
@@ -241,11 +248,11 @@ export const listingsRepository: ListingsRepository = {
 				}));
 		}),
 
-	resetDemoListings: (origin) =>
+	resetDemoListings: (origin, viewer) =>
 		serial(async () => {
 			await storage.clearCachedListingsData();
 			if (!origin) return [];
-			const seeded = buildSeedListings(origin);
+			const seeded = buildDemoListings(origin, viewer);
 			await storage.setListings(seeded);
 			return seeded;
 		}),
@@ -253,7 +260,7 @@ export const listingsRepository: ListingsRepository = {
 	createBroadcast: (input) =>
 		serial(async () => {
 			const now = Date.now();
-			const all = await loadListings(input.location);
+			const all = await loadListings({ origin: input.location, viewer: null });
 			const servings = Math.max(1, Math.round(input.servings));
 			const created: FoodListing = {
 				id: `broadcast-${now}`,
@@ -266,7 +273,7 @@ export const listingsRepository: ListingsRepository = {
 				status: "active",
 				createdAt: now,
 				expiresAt: now + (input.ttlMs ?? DEFAULT_TTL_MS),
-				claimedBy: [],
+				claims: [],
 				tags: input.tags,
 			};
 			await storage.setListings([created, ...all]);
@@ -330,14 +337,20 @@ export const listingsRepository: ListingsRepository = {
 	claimListing: (id, claimerName) =>
 		updateListing(
 			id,
-			(item) => {
+			(item, now) => {
 				if (item.status !== "active" || item.remainingServings <= 0) return null;
 				const remaining = item.remainingServings - 1;
+				const claim: Claim = {
+					id: `claim-${now}`,
+					claimer: claimerName,
+					pin: newPin(item.claims.map((c) => c.pin)),
+					pickedUpAt: null,
+				};
 				return {
 					...item,
 					remainingServings: remaining,
 					status: remaining === 0 ? "claimed" : "active",
-					claimedBy: [...item.claimedBy, claimerName],
+					claims: [...item.claims, claim],
 				};
 			},
 			{ type: "claim", payload: { listingId: id, claimerName } },
@@ -347,14 +360,15 @@ export const listingsRepository: ListingsRepository = {
 		updateListing(
 			id,
 			(item, now) => {
-				const index = item.claimedBy.lastIndexOf(claimerName);
+				// Only a serving that hasn't been handed over yet can be given back.
+				const index = item.claims.findLastIndex((c) => isWaitingFor(c, claimerName));
 				if (index === -1 || item.expiresAt <= now) return null;
 				return {
 					...item,
 					remainingServings: item.remainingServings + 1,
 					// A fully claimed listing goes live again; a paused one stays paused.
 					status: item.status === "claimed" ? "active" : item.status,
-					claimedBy: item.claimedBy.filter((_, i) => i !== index),
+					claims: item.claims.filter((_, i) => i !== index),
 				};
 			},
 			{ type: "unclaim", payload: { listingId: id, claimerName } },
@@ -365,9 +379,27 @@ export const listingsRepository: ListingsRepository = {
 			const now = Date.now();
 			const all = await loadListings();
 			return all
-				.filter((item) => item.expiresAt > now && item.claimedBy.includes(username))
+				.filter(
+					(item) =>
+						item.expiresAt > now && item.claims.some((c) => isWaitingFor(c, username)),
+				)
 				.sort((a, b) => a.expiresAt - b.expiresAt);
 		}),
+
+	confirmPickup: (id, serverName, pins) =>
+		updateListing(
+			id,
+			(item, now) => {
+				if (item.serverName !== serverName) return null;
+				const matches = (c: Claim) => c.pickedUpAt === null && pins.includes(c.pin);
+				if (!item.claims.some(matches)) return null;
+				return {
+					...item,
+					claims: item.claims.map((c) => (matches(c) ? { ...c, pickedUpAt: now } : c)),
+				};
+			},
+			{ type: "pickup", payload: { listingId: id } },
+		),
 
 	expireBroadcastNow: (id) =>
 		updateListing(

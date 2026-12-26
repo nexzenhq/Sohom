@@ -1,0 +1,9 @@
+{
+	// Bun unit tests for pure app code (src/**/*.test.ts). The app tsconfig excludes them,
+	// so Bun's globals never leak into React Native code.
+	"extends": "./scripts/tsconfig.json",
+	"compilerOptions": {
+		"paths": { "@/*": ["./src/*"] }
+	},
+	"include": ["src/**/*.test.ts"]
+}

@@ -1,7 +1,9 @@
 import type { ReactNode } from "react";
-import { Pressable, Switch, View } from "react-native";
+import { Switch, View } from "react-native";
 
 import { cn } from "@/lib/cn";
+
+import { PressableScale } from "./PressableScale";
 
 import { AppText } from "./AppText";
 import { Icon, type IconName } from "./styled";
@@ -55,14 +57,15 @@ export const ListRow = ({
 	const classes = cn("min-h-14 flex-row items-center gap-3 py-2", className);
 	if (!onPress) return <View className={classes}>{content}</View>;
 	return (
-		<Pressable
+		<PressableScale
+			pressedScale={0.98}
 			accessibilityRole="button"
 			accessibilityLabel={accessibilityLabel}
 			onPress={onPress}
 			className={cn(classes, "active:opacity-70")}
 		>
 			{content}
-		</Pressable>
+		</PressableScale>
 	);
 };
 

@@ -1,6 +1,22 @@
 import type { RoleKey } from "@/lib/design-tokens";
 import type { AuthError, FoodTag, ListingStatus, MutationType } from "@/types/food";
 
+const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const MONTHS = [
+	"Jan",
+	"Feb",
+	"Mar",
+	"Apr",
+	"May",
+	"Jun",
+	"Jul",
+	"Aug",
+	"Sep",
+	"Oct",
+	"Nov",
+	"Dec",
+];
+
 /**
  * English UI copy, and the shape every other language must match.
  * Numbers go through `num` so each language can use its own digits.
@@ -12,6 +28,17 @@ export const en = {
 	left: (n: number) => `${n} left`,
 	timeLeft: (min: number) =>
 		min < 60 ? `${min} min left` : `${Math.floor(min / 60)} hr ${min % 60} min left`,
+	/** Clock time, e.g. "6:00 PM". */
+	clock: (ms: number) => {
+		const d = new Date(ms);
+		const h = d.getHours();
+		return `${h % 12 || 12}:${String(d.getMinutes()).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`;
+	},
+	/** Short date, e.g. "Sat 27 Dec". */
+	day: (ms: number) => {
+		const d = new Date(ms);
+		return `${WEEKDAYS[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]}`;
+	},
 
 	common: {
 		goBack: "Go back",
@@ -148,6 +175,7 @@ export const en = {
 			resume: (title: string) => `Resumed: ${title}`,
 			claim: (title: string) => `Claimed 1 serving: ${title}`,
 			unclaim: (title: string) => `Cancelled claim: ${title}`,
+			pickup: (title: string) => `Picked up: ${title}`,
 		} satisfies Record<MutationType, (title: string) => string>,
 	},
 
@@ -157,6 +185,16 @@ export const en = {
 		actionFailed: "Something went wrong. Please try again.",
 		claimCancelled: "Claim cancelled. The serving is free for others again.",
 		cantOpenMaps: "Couldn't open maps on this phone.",
+		pickupConfirmed: (n: number) =>
+			n === 1 ? "Pickup confirmed. Thank you!" : `${n} pickups confirmed. Thank you!`,
+		pinNoMatch: "That PIN doesn't match a waiting pickup.",
+		notSohomCode: "That isn't a Sohom pickup code.",
+		wrongMeal: "That code is for a different meal.",
+		signedUp: "You're signed up. Thank you!",
+		leftShift: "You left the shift.",
+		eventCreated: "Event created.",
+		eventDeleted: "Event deleted.",
+		shiftFull: "That shift just filled up.",
 		expiredNow: "Broadcast expired (dev).",
 		extended: "Broadcast extended by 30 minutes.",
 		renewed: "Broadcast renewed for 1 hour.",
@@ -192,6 +230,8 @@ export const en = {
 		searchRadius: "Search radius",
 		notices: "In-app notices",
 		noticesHint: "Short messages after actions",
+		liteMode: "Lite mode",
+		liteModeHint: "For low-end phones: turns off the moving background",
 		perfMonitor: "Map perf monitor",
 		perfMonitorHint: "Dev only: shows WebView sync stats",
 		account: "Account",
@@ -201,6 +241,7 @@ export const en = {
 	},
 
 	map: {
+		swipeToClose: "Swipe down to close",
 		locationOff: "Location is off",
 		weakGps: "GPS signal is weak",
 		finding: "Finding you...",
@@ -284,6 +325,7 @@ export const en = {
 		safety: "Food safety tips",
 		support: "Customer service",
 		contacts: "Emergency & helpful contacts",
+		volunteer: "Volunteer shifts",
 		report: "Report a problem",
 		contactUs: "Contact Sohom",
 		signOut: "Sign out",
@@ -303,6 +345,70 @@ export const en = {
 		fire: "Fire service station",
 		ngo: "Food support NGO",
 		call: (name: string) => `Call ${name}`,
+	},
+
+	handoff: {
+		pin: (pin: string) => `PIN ${pin}`,
+		showCode: "Show pickup code",
+		codeTitle: "Your pickup code",
+		codeHint:
+			"Show this to the person sharing the food. They scan the code or type the PIN.",
+		offline: "Saved on your phone, so it works without internet.",
+		confirm: "Confirm pickup",
+		waiting: (n: number) => `${n} waiting`,
+		title: "Confirm a pickup",
+		enterPin: "Type the 4-digit PIN",
+		check: "Confirm",
+		scan: "Scan QR code",
+		stopScan: "Stop scanning",
+		cameraNeeded: "Allow the camera to scan pickup codes.",
+		allowCamera: "Allow camera",
+		pickupN: (n: number) => `Pickup #${n}`,
+		pickedUp: "Picked up",
+		notYet: "Waiting",
+		none: "No one has claimed this meal yet.",
+		demoPins: (pins: string) => `Demo PINs: ${pins}`,
+	},
+
+	trip: {
+		plan: (n: number) => `Plan trip (${n} stops)`,
+		hint: (max: number) =>
+			`Nearest first, as one Google Maps route (up to ${max} stops).`,
+	},
+
+	volunteer: {
+		title: "Volunteer shifts",
+		demo: "Demo: events are saved on this phone only until Sohom has a shared server.",
+		create: "Create event",
+		empty: "No upcoming events yet.",
+		organizing: "You're organizing",
+		by: (name: string) => `By ${name}`,
+		filled: (n: number, of: number) => `${n}/${of} filled`,
+		signUp: "Sign up",
+		leave: "Leave",
+		full: "Full",
+		delete: "Delete event",
+		signedOut: "Sign in to sign up for shifts.",
+		formTitle: "New volunteer event",
+		name: "Event name",
+		namePlaceholder: "e.g. Wedding leftovers drive",
+		place: "Place",
+		placePlaceholder: "e.g. Community center hall",
+		notes: "Notes",
+		notesPlaceholder: "What will volunteers do?",
+		day: "Day",
+		today: "Today",
+		tomorrow: "Tomorrow",
+		startTime: "First shift starts",
+		shiftLength: "Shift length",
+		hours: (n: number) => `${n} hr`,
+		shiftCount: "Number of shifts",
+		slots: "Volunteers per shift",
+		earlier: "Earlier",
+		later: "Later",
+		fewer: "Fewer",
+		more: "More",
+		needName: "Add a name and place, and pick a start time that hasn't passed.",
 	},
 
 	error: {
