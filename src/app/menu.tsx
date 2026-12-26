@@ -66,6 +66,11 @@ const MenuScreen = () => {
 				label: t.menu.contacts,
 				onPress: () => go("/contacts" as Href),
 			},
+			{
+				icon: "people-outline",
+				label: t.menu.volunteer,
+				onPress: () => go("/volunteer" as Href),
+			},
 			{ icon: "flag-outline", label: t.menu.report, onPress: handleReport },
 			{
 				icon: "mail-outline",

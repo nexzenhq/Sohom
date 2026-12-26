@@ -1,4 +1,5 @@
-import { View } from "react-native";
+import { useRouter } from "expo-router";
+import { Linking, View } from "react-native";
 
 import { useOpenDirections } from "@/components/listing-card";
 import { AppText } from "@/components/ui/AppText";
@@ -8,7 +9,11 @@ import { ListRow } from "@/components/ui/ListRow";
 import type { ListingsPending } from "@/hooks/useListings";
 import { useNow } from "@/hooks/useNow";
 import { useStrings } from "@/i18n";
-import { minutesLeft } from "@/lib/listing-display";
+import { minutesLeft, waitingPins } from "@/lib/listing-display";
+import { MAX_TRIP_STOPS, orderStops, tripUrl } from "@/lib/trip";
+import { useLocationStore } from "@/stores/location-store";
+import { useNoticeStore } from "@/stores/notice-store";
+import { selectUsername, useSessionStore } from "@/stores/session-store";
 import type { FoodListing } from "@/types/food";
 
 interface MyPickupsCardProps {
@@ -18,7 +23,7 @@ interface MyPickupsCardProps {
 	onCancel: (listing: FoodListing) => void;
 }
 
-/** Meals the user claimed and still needs to pick up, with directions and cancel. */
+/** Meals the user still needs to pick up: PIN, code, directions, cancel and a trip plan. */
 export const MyPickupsCard = ({
 	claims,
 	pending,
@@ -27,7 +32,19 @@ export const MyPickupsCard = ({
 }: MyPickupsCardProps) => {
 	const t = useStrings();
 	const now = useNow();
+	const router = useRouter();
 	const openDirections = useOpenDirections();
+	const username = useSessionStore(selectUsername);
+	const coords = useLocationStore((s) => s.coords);
+	const showNotice = useNoticeStore((s) => s.showNotice);
+
+	const tripStops = coords ? orderStops(coords, claims).slice(0, MAX_TRIP_STOPS) : [];
+	const handlePlanTrip = () => {
+		if (!coords) return;
+		Linking.openURL(tripUrl(coords, tripStops)).catch(() =>
+			showNotice("error", t.notice.cantOpenMaps),
+		);
+	};
 
 	return (
 		<Card className="gap-2 p-4">
@@ -42,13 +59,24 @@ export const MyPickupsCard = ({
 					<ListRow
 						icon="bag-handle-outline"
 						title={item.title}
-						subtitle={`${t.map.by(item.serverName)} · ${t.timeLeft(minutesLeft(item, now))}`}
+						subtitle={[
+							t.timeLeft(minutesLeft(item, now)),
+							...waitingPins(item, username).map((pin) => t.handoff.pin(pin)),
+						].join(" · ")}
 						onPress={() => onOpen(item)}
 					/>
-					<View className="flex-row gap-2 pb-1">
+					<View className="flex-row flex-wrap gap-2 pb-1">
 						<Button
 							size="compact"
 							tone="primary"
+							icon="qr-code-outline"
+							label={t.handoff.showCode}
+							onPress={() =>
+								router.push({ pathname: "/pickup-code", params: { id: item.id } })
+							}
+						/>
+						<Button
+							size="compact"
 							icon="navigate-outline"
 							label={t.claim.directions}
 							onPress={() => openDirections(item)}
@@ -64,6 +92,20 @@ export const MyPickupsCard = ({
 					</View>
 				</View>
 			))}
+
+			{tripStops.length >= 2 ? (
+				<View className="gap-1 border-t border-border pt-3">
+					<Button
+						fullWidth
+						icon="git-merge-outline"
+						label={t.trip.plan(tripStops.length)}
+						onPress={handlePlanTrip}
+					/>
+					<AppText variant="caption" tone="subtle" className="text-center">
+						{t.trip.hint(MAX_TRIP_STOPS)}
+					</AppText>
+				</View>
+			) : null}
 		</Card>
 	);
 };

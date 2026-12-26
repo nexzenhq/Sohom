@@ -32,7 +32,7 @@ const approximateLocation = (listing: FoodListing): GeoPoint => {
 /** Only the server and people who claimed from it see the exact pickup spot. */
 export const canSeeExactSpot = (listing: FoodListing, username: string | null) =>
 	username !== null &&
-	(listing.serverName === username || listing.claimedBy.includes(username));
+	(listing.serverName === username || listing.claims.some((c) => c.claimer === username));
 
 /** Where to draw a listing for this user: the exact spot, or the center of its fuzzy area. */
 export const displayLocation = (listing: FoodListing, username: string | null) =>
@@ -48,6 +48,12 @@ export const minutesLeft = (listing: FoodListing, now: number) =>
 
 export const isExpiringSoon = (listing: FoodListing, now: number) =>
 	listing.expiresAt - now <= EXPIRING_SOON_MS;
+
+/** PINs of this user's servings on a listing that haven't been handed over yet. */
+export const waitingPins = (listing: FoodListing, username: string | null) =>
+	listing.claims
+		.filter((c) => c.claimer === username && c.pickedUpAt === null)
+		.map((c) => c.pin);
 
 /** Explore filters. All selected filters must match. */
 export type ListingFilter = "soon" | FoodTag;

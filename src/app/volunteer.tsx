@@ -1,0 +1,150 @@
+import { type Href, useRouter } from "expo-router";
+import { ActivityIndicator, View } from "react-native";
+
+import { AppText } from "@/components/ui/AppText";
+import { Badge } from "@/components/ui/Badge";
+import { Button } from "@/components/ui/Button";
+import { Card } from "@/components/ui/Card";
+import { IconButton } from "@/components/ui/IconButton";
+import { Screen } from "@/components/ui/Screen";
+import { useVolunteer } from "@/hooks/useVolunteer";
+import { useStrings } from "@/i18n";
+import { selectUsername, useSessionStore } from "@/stores/session-store";
+
+/**
+ * Upcoming volunteer events with shifts to sign up for or leave.
+ * Volunteer names are shown to the organizer only; everyone else sees counts.
+ */
+const VolunteerScreen = () => {
+	const router = useRouter();
+	const t = useStrings();
+	const username = useSessionStore(selectUsername);
+	const { events, isLoading, pending, signUp, leaveShift, deleteEvent } = useVolunteer();
+
+	return (
+		<Screen role="none">
+			<View className="min-h-11 flex-row items-center gap-3">
+				<IconButton
+					icon="chevron-back"
+					accessibilityLabel={t.common.goBack}
+					variant="card"
+					onPress={() => router.back()}
+				/>
+				<AppText variant="headline" className="flex-1">
+					{t.volunteer.title}
+				</AppText>
+			</View>
+
+			<AppText variant="caption" tone="subtle" className="px-1">
+				{t.volunteer.demo}
+			</AppText>
+
+			{username ? (
+				<Button
+					fullWidth
+					tone="primary"
+					icon="add"
+					label={t.volunteer.create}
+					onPress={() => router.push("/volunteer-new" as Href)}
+				/>
+			) : (
+				<Card>
+					<AppText variant="callout" tone="muted">
+						{t.volunteer.signedOut}
+					</AppText>
+				</Card>
+			)}
+
+			{isLoading ? <ActivityIndicator colorClassName="accent-accent" /> : null}
+			{!isLoading && events.length === 0 ? (
+				<Card>
+					<AppText variant="callout" tone="muted">
+						{t.volunteer.empty}
+					</AppText>
+				</Card>
+			) : null}
+
+			{events.map((event) => {
+				const isOrganizer = event.organizer === username;
+				const firstStart = event.shifts[0]?.startsAt ?? event.createdAt;
+				return (
+					<Card key={event.id} className="gap-3">
+						<View className="gap-1">
+							{isOrganizer ? (
+								<Badge label={t.volunteer.organizing} tone="accent" dot />
+							) : null}
+							<AppText variant="headline">{event.title}</AppText>
+							<AppText variant="caption" tone="muted">
+								{[event.place, t.day(firstStart), t.volunteer.by(event.organizer)].join(
+									" · ",
+								)}
+							</AppText>
+							{event.notes ? (
+								<AppText variant="callout" tone="muted">
+									{event.notes}
+								</AppText>
+							) : null}
+						</View>
+
+						{event.shifts.map((shift) => {
+							const joined = username !== null && shift.volunteers.includes(username);
+							const full = shift.volunteers.length >= shift.slots;
+							return (
+								<View key={shift.id} className="gap-1 border-t border-border pt-3">
+									<View className="flex-row items-center gap-3">
+										<View className="flex-1 gap-0.5">
+											<AppText variant="callout" className="font-sans-medium">
+												{`${t.clock(shift.startsAt)} - ${t.clock(shift.endsAt)}`}
+											</AppText>
+											<AppText variant="caption" tone="muted">
+												{t.volunteer.filled(shift.volunteers.length, shift.slots)}
+											</AppText>
+										</View>
+										{joined ? (
+											<Button
+												size="compact"
+												tone="danger"
+												icon="exit-outline"
+												label={t.volunteer.leave}
+												loading={pending.leave}
+												onPress={() => leaveShift(event.id, shift.id)}
+											/>
+										) : (
+											<Button
+												size="compact"
+												tone="primary"
+												icon={full ? undefined : "hand-right-outline"}
+												label={full ? t.volunteer.full : t.volunteer.signUp}
+												loading={pending.signUp}
+												disabled={full || !username}
+												onPress={() => signUp(event.id, shift.id)}
+											/>
+										)}
+									</View>
+									{isOrganizer && shift.volunteers.length > 0 ? (
+										<AppText variant="caption" tone="subtle">
+											{shift.volunteers.join(", ")}
+										</AppText>
+									) : null}
+								</View>
+							);
+						})}
+
+						{isOrganizer ? (
+							<Button
+								size="compact"
+								tone="ghost"
+								icon="trash-outline"
+								label={t.volunteer.delete}
+								loading={pending.delete}
+								onPress={() => deleteEvent(event.id)}
+							/>
+						) : null}
+					</Card>
+				);
+			})}
+		</Screen>
+	);
+};
+
+export default VolunteerScreen;

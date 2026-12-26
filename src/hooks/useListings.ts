@@ -203,6 +203,29 @@ export const useListings = () => {
 		},
 	});
 
+	const pickupMutation = useMutation({
+		...actionDefaults,
+		mutationFn: ({
+			id,
+			serverName,
+			pins,
+		}: {
+			id: string;
+			serverName: string;
+			pins: string[];
+		}) => listingsRepository.confirmPickup(id, serverName, pins),
+		onSuccess: (updated, { pins }) => {
+			if (!updated) {
+				showNotice("warning", t.notice.pinNoMatch);
+				return;
+			}
+			const confirmed = updated.claims.filter(
+				(c) => c.pickedUpAt !== null && pins.includes(c.pin),
+			).length;
+			showNotice("success", t.notice.pickupConfirmed(confirmed));
+		},
+	});
+
 	const resetMutation = useMutation({
 		...actionDefaults,
 		mutationFn: () => listingsRepository.resetDemoListings(coords),
@@ -235,6 +258,7 @@ export const useListings = () => {
 			pause: pauseMutation.isPending,
 			claim: claimMutation.isPending,
 			unclaim: unclaimMutation.isPending,
+			pickup: pickupMutation.isPending,
 			reset: resetMutation.isPending,
 			expire: expireMutation.isPending,
 		},
@@ -249,6 +273,14 @@ export const useListings = () => {
 			claimMutation.mutate({ id, claimerName }),
 		cancelClaim: (id: string, claimerName: string) =>
 			unclaimMutation.mutate({ id, claimerName }),
+		/** Server only: confirms handoffs by PIN. `onConfirmed` runs only when a PIN matched. */
+		confirmPickup: (id: string, pins: string[], onConfirmed?: () => void) => {
+			if (!username) return;
+			pickupMutation.mutate(
+				{ id, serverName: username, pins },
+				{ onSuccess: (updated) => (updated ? onConfirmed?.() : undefined) },
+			);
+		},
 		resetDemoListings: () => resetMutation.mutate(),
 		expireBroadcastNow: (id: string) => expireMutation.mutate(id),
 	};

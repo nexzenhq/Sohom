@@ -5,7 +5,11 @@ import { AppText } from "@/components/ui/AppText";
 import { Badge, type BadgeTone } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
-import { ListingBadges, useShareListing } from "@/components/listing-card";
+import {
+	ConfirmPickupButton,
+	ListingBadges,
+	useShareListing,
+} from "@/components/listing-card";
 import type { ListingsPending } from "@/hooks/useListings";
 import { useStrings } from "@/i18n";
 import { isLive } from "@/services/listings";
@@ -101,6 +105,8 @@ export const ActiveBroadcastCard = ({
 				onRenew={() => onRenew(broadcast)}
 				onStartNew={onStart}
 			/>
+
+			<ConfirmPickupButton listing={broadcast} />
 
 			{isLive(broadcast) ? (
 				<Button

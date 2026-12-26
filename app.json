@@ -26,6 +26,13 @@
 		"plugins": [
 			"expo-router",
 			[
+				"expo-camera",
+				{
+					"cameraPermission": "Allow Sohom to use your camera to scan pickup QR codes.",
+					"barcodeScannerEnabled": true
+				}
+			],
+			[
 				"expo-location",
 				{
 					"locationAlwaysAndWhenInUsePermission": "Allow Sohom to access your live location to show nearby food and servers."
