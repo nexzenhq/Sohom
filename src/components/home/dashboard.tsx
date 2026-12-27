@@ -1,4 +1,4 @@
-import { useFocusEffect, useRouter } from "expo-router";
+import { type Href, useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useMemo } from "react";
 import { View } from "react-native";
 
@@ -9,8 +9,10 @@ import { QuickNearbyCard } from "@/components/home/quick-nearby-card";
 import { RecentActivityCard } from "@/components/home/recent-activity-card";
 import { RoleTile } from "@/components/home/role-tiles";
 import { Card } from "@/components/ui/Card";
+import { ListRow } from "@/components/ui/ListRow";
 import { SectionHeader } from "@/components/ui/SectionHeader";
 import { StatRow } from "@/components/ui/StatRow";
+import { useCommunity } from "@/hooks/useCommunity";
 import { useListings } from "@/hooks/useListings";
 import { useStrings } from "@/i18n";
 import { roleKey } from "@/lib/design-tokens";
@@ -27,6 +29,7 @@ export const Dashboard = () => {
 	const setRole = useSessionStore((s) => s.setRole);
 	const username = useSessionStore(selectUsername);
 	const isLocating = useLocationStore((s) => s.isLoading);
+	const { posts: communityPosts } = useCommunity();
 	const {
 		listings,
 		currentBroadcast,
@@ -147,6 +150,15 @@ export const Dashboard = () => {
 					onOpenListing={(item) => openMap("looking", item.id)}
 				/>
 			)}
+
+			<Card className="px-4 py-2">
+				<ListRow
+					icon="chatbubbles-outline"
+					title={t.community.homeCard.title}
+					subtitle={t.community.homeCard.subtitle(communityPosts.length)}
+					onPress={() => router.push("/community" as Href)}
+				/>
+			</Card>
 
 			<RecentActivityCard entries={recentActivity} />
 		</View>

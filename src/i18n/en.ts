@@ -1,4 +1,5 @@
 import type { RoleKey } from "@/lib/design-tokens";
+import type { CommunityFilter, PostKind } from "@/types/community";
 import type { AuthError, FoodTag, ListingStatus, MutationType } from "@/types/food";
 
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -195,6 +196,19 @@ export const en = {
 		eventCreated: "Event created.",
 		eventDeleted: "Event deleted.",
 		shiftFull: "That shift just filled up.",
+		communityPosted: "Post published to Community (local demo).",
+		communityDeleted: "Post deleted.",
+		communityReset: "Demo community posts restored.",
+		rsvpWilling: "Marked as willing to go.",
+		rsvpInterested: "Marked as interested.",
+		rsvpCleared: "Removed your response.",
+		commentAdded: "Reply posted.",
+		commentDeleted: "Reply removed.",
+		partnerJoined: "Added as a collaborating organization.",
+		partnerLeft: "Removed from collaborating organizations.",
+		fundingPledged: (bdt: number) =>
+			`Demo pledge of ৳${bdt.toLocaleString()} added to progress.`,
+		sponsorDemoCta: "Partner link preview (connect your real sponsor URL later).",
 		expiredNow: "Broadcast expired (dev).",
 		extended: "Broadcast extended by 30 minutes.",
 		renewed: "Broadcast renewed for 1 hour.",
@@ -325,6 +339,7 @@ export const en = {
 		safety: "Food safety tips",
 		support: "Customer service",
 		contacts: "Emergency & helpful contacts",
+		community: "Community space",
 		volunteer: "Volunteer shifts",
 		report: "Report a problem",
 		contactUs: "Contact Sohom",
@@ -409,6 +424,98 @@ export const en = {
 		fewer: "Fewer",
 		more: "More",
 		needName: "Add a name and place, and pick a start time that hasn't passed.",
+	},
+
+	community: {
+		title: "Community",
+		subtitle: "Help calls, goodwill discussions, NGO collabs, and partner offers.",
+		demoBanner:
+			"Local prototype: posts stay on this phone until you wire up your own SQL server.",
+		resetDemo: "Reset examples",
+		newPost: "New post",
+		empty: "No community posts yet.",
+		emptyFiltered: "No posts in this category yet.",
+		clearFilter: "Show all",
+		signedOutBanner: "Sign in to post, mark willing to go, or reply.",
+		signInToEngage: "Sign in first to engage with community posts.",
+		notFound: "This post is no longer here.",
+		deletePost: "Delete post",
+		openShifts: "Volunteer shifts",
+		by: (name: string) => `by ${name}`,
+		filters: {
+			all: "All",
+			help: "Help & Events",
+			discussion: "Discussions",
+			ngo_campaign: "NGO Collabs",
+			sponsor: "Sponsors",
+		} satisfies Record<CommunityFilter, string>,
+		kindLabel: {
+			help: "Help & Event",
+			discussion: "Goodwill & Discussion",
+			ngo_campaign: "NGO Collab",
+			sponsor: "Sponsored",
+		} satisfies Record<PostKind, string>,
+		rsvp: {
+			interested: "Interested",
+			willing: "Willing to go",
+			willingCount: (n: number) => `${n} willing to go`,
+			interestedCount: (n: number) => `${n} interested`,
+			tapToUndo: "Tap your active choice again to clear it.",
+		},
+		comments: {
+			count: (n: number) => (n === 1 ? "1 reply" : `${n} replies`),
+			title: "Discussion",
+			empty: "No replies yet. Start the coordination.",
+			placeholder: "Share an idea, update, or how you can help...",
+			send: "Post reply",
+			delete: "Delete",
+		},
+		ngo: {
+			partners: "Collaborating organizations",
+			joinTitle: "Collaborate on this campaign",
+			joinPlaceholder: "Your NGO or group name",
+			joinBtn: "Join as partner",
+			leaveBtn: "Leave partner list",
+			fundingTitle: "Campaign funding (demo)",
+			fundingProgress: (raised: string, goal: string, pct: number) =>
+				`৳${raised} raised of ৳${goal} (${pct}%)`,
+			pledgeTitle: "Test funding pledge",
+			pledgeHint:
+				"Local demo counter. Hook this button to your server/payment gateway later.",
+			pledgeAmount: (bdt: number) => `+৳${bdt}`,
+		},
+		sponsor: {
+			defaultCta: "Learn more",
+		},
+		homeCard: {
+			title: "Community space",
+			subtitle: (n: number) =>
+				`${n} active posts · help calls, flood discussions, NGO drives & sponsors`,
+		},
+		form: {
+			title: "New community post",
+			postType: "Post category",
+			headingLabel: "Title",
+			headingPlaceholder: "e.g. Flood relief packing or partner offer",
+			bodyLabel: "Details",
+			bodyPlaceholder: "What is happening, and how can people help or join?",
+			areaLabel: "Area or venue (optional)",
+			areaPlaceholder: "e.g. Dhanmondi, Sylhet Sadar",
+			whenLabel: "When (optional)",
+			whenPlaceholder: "e.g. Friday 5:00 PM",
+			orgLabel: "Organization or company name",
+			orgPlaceholder: "e.g. Sohom Youth or Partner Restaurant",
+			partnersLabel: "Partner NGOs (comma-separated, optional)",
+			partnersPlaceholder: "e.g. Bidyanondo, Local Youth Club",
+			goalLabel: "Funding goal in BDT (optional)",
+			goalPlaceholder: "e.g. 50000",
+			ctaLabel: "Button label (optional)",
+			ctaPlaceholder: "e.g. View partner offer",
+			ctaUrlLabel: "Link URL (optional)",
+			ctaUrlPlaceholder: "https://...",
+			needFields: "Add a title and details to publish.",
+			submit: "Publish post",
+		},
 	},
 
 	error: {

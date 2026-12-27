@@ -1,5 +1,6 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
+import type { CommunityPost } from "@/types/community";
 import type { FoodListing, QueuedMutation, UserAccount } from "@/types/food";
 import type { VolunteerEvent } from "@/types/volunteer";
 
@@ -21,6 +22,7 @@ const KEYS = {
 	mutations: "@food_service/queued_mutations",
 	accounts: "@food_service/accounts",
 	volunteerEvents: "@food_service/volunteer_events",
+	communityPosts: "@food_service/community_posts",
 } as const;
 
 const readJson = async <T>(key: string, fallback: T): Promise<T> => {
@@ -64,6 +66,10 @@ export const storage = {
 	getVolunteerEvents: () => readJson<VolunteerEvent[] | null>(KEYS.volunteerEvents, null),
 	setVolunteerEvents: (events: VolunteerEvent[]) =>
 		writeJson(KEYS.volunteerEvents, events),
+
+	/** Null until the first save, so demo community posts are seeded only once. */
+	getCommunityPosts: () => readJson<CommunityPost[] | null>(KEYS.communityPosts, null),
+	setCommunityPosts: (posts: CommunityPost[]) => writeJson(KEYS.communityPosts, posts),
 
 	getAccounts: () => readJson<UserAccount[]>(KEYS.accounts, []),
 	saveAccount: async (account: UserAccount) => {

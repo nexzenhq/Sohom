@@ -66,6 +66,9 @@ const RootLayout = () => {
 							<Stack.Screen name="contacts" />
 							<Stack.Screen name="pickup-code" />
 							<Stack.Screen name="handoff" />
+							<Stack.Screen name="community" />
+							<Stack.Screen name="community-new" />
+							<Stack.Screen name="community-post" />
 							<Stack.Screen name="volunteer" />
 							<Stack.Screen name="volunteer-new" />
 							<Stack.Screen

@@ -29,11 +29,17 @@ yarn-error.*
 # OS / editor junk
 .DS_Store
 Thumbs.db
+Desktop.ini
 .idea/
 *.log
+*.tmp
+*.bak
 
 # Signing keys and certificates
 *.pem
+*.crt
+*.cer
+*.pfx
 *.keystore
 
 # local env files
@@ -43,10 +49,20 @@ Thumbs.db
 
 # Firebase / Cloud / EAS credentials & temp exports
 credentials.json
+*credentials*.json
+*secret*.json
 google-services.json
 GoogleService-Info.plist
 *service-account*.json
 .expo-test-export/
+
+# local databases and dumps
+*.db
+*.db-journal
+*.db-wal
+*.sqlite
+*.sqlite3
+*.sql.bak
 
 # typescript
 *.tsbuildinfo
