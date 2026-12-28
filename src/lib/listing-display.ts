@@ -35,8 +35,12 @@ export const canSeeExactSpot = (listing: FoodListing, username: string | null) =
 	(listing.serverName === username || listing.claims.some((c) => c.claimer === username));
 
 /** Where to draw a listing for this user: the exact spot, or the center of its fuzzy area. */
-export const displayLocation = (listing: FoodListing, username: string | null) =>
-	canSeeExactSpot(listing, username) ? listing.location : approximateLocation(listing);
+export const displayLocation = (listing: FoodListing, username: string | null) => {
+	if (listing.locationApproximate) return listing.location;
+	return canSeeExactSpot(listing, username)
+		? listing.location
+		: approximateLocation(listing);
+};
 
 /** Opens turn-by-turn directions in Google Maps (app if installed, else browser). */
 export const directionsUrl = ({ latitude, longitude }: GeoPoint) =>

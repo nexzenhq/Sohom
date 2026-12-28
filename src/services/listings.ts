@@ -1,5 +1,6 @@
 import { distanceKm } from "@/lib/geo";
 import { newPin } from "@/lib/pickup-code";
+import { apiRequest, isRemoteApiEnabled } from "@/services/api";
 import { buildDemoListings, isDemoListing } from "@/services/demo-data";
 import { serial, storage } from "@/services/storage";
 import type {
@@ -184,8 +185,8 @@ const updateListing = (
 		return updated;
 	});
 
-/** Local AsyncStorage mock. Swap in a real backend behind the same interface. */
-export const listingsRepository: ListingsRepository = {
+/** Local AsyncStorage mock used when `EXPO_PUBLIC_API_URL` is unset. */
+const localListingsRepository: ListingsRepository = {
 	listNearby: (origin, radiusKm, viewer) =>
 		serial(async () => {
 			const all = await loadListings({ origin, viewer });
@@ -409,3 +410,92 @@ export const listingsRepository: ListingsRepository = {
 			null,
 		),
 };
+
+/** Self-hosted Raspberry Pi Rust API client (`sohom-api`). */
+const remoteListingsRepository: ListingsRepository = {
+	listNearby: (origin, radiusKm) => {
+		const params = new URLSearchParams({
+			lat: String(origin.latitude),
+			lng: String(origin.longitude),
+			radiusKm: String(radiusKm),
+		});
+		return apiRequest<FoodListing[]>(`/v1/listings/nearby?${params.toString()}`);
+	},
+
+	getCurrentBroadcastForUser: () =>
+		apiRequest<FoodListing | null>("/v1/listings/mine/current"),
+
+	getStatsForUser: () => apiRequest<UserStats>("/v1/listings/mine/stats"),
+
+	getRecentActivity: (limit = 4) =>
+		apiRequest<ActivityEntry[]>(`/v1/listings/activity?limit=${limit}`),
+
+	resetDemoListings: async () => [],
+
+	createBroadcast: (input) =>
+		apiRequest<FoodListing>("/v1/listings", {
+			method: "POST",
+			body: {
+				title: input.title,
+				description: input.description,
+				servings: input.servings,
+				tags: input.tags,
+				location: input.location,
+				ttlMs: input.ttlMs,
+			},
+		}),
+
+	updateBroadcast: (id, details) =>
+		apiRequest<FoodListing | null>(`/v1/listings/${encodeURIComponent(id)}`, {
+			method: "PATCH",
+			body: details,
+		}),
+
+	extendBroadcast: (id, extraMs) =>
+		apiRequest<FoodListing | null>(`/v1/listings/${encodeURIComponent(id)}/extend`, {
+			method: "POST",
+			body: extraMs ? { extraMs } : {},
+		}),
+
+	renewBroadcast: (id) =>
+		apiRequest<FoodListing | null>(`/v1/listings/${encodeURIComponent(id)}/renew`, {
+			method: "POST",
+		}),
+
+	setBroadcastPaused: (id, paused) =>
+		apiRequest<FoodListing | null>(`/v1/listings/${encodeURIComponent(id)}/pause`, {
+			method: "POST",
+			body: { paused },
+		}),
+
+	claimListing: (id) =>
+		apiRequest<FoodListing | null>(`/v1/listings/${encodeURIComponent(id)}/claim`, {
+			method: "POST",
+		}),
+
+	cancelClaim: (id) =>
+		apiRequest<FoodListing | null>(
+			`/v1/listings/${encodeURIComponent(id)}/cancel-claim`,
+			{ method: "POST" },
+		),
+
+	getClaimsForUser: () => apiRequest<FoodListing[]>("/v1/listings/mine/claims"),
+
+	confirmPickup: (id, _serverName, pins) =>
+		apiRequest<FoodListing | null>(
+			`/v1/listings/${encodeURIComponent(id)}/confirm-pickup`,
+			{
+				method: "POST",
+				body: { pins },
+			},
+		),
+
+	expireBroadcastNow: (id) =>
+		apiRequest<FoodListing | null>(`/v1/listings/${encodeURIComponent(id)}/expire-now`, {
+			method: "POST",
+		}),
+};
+
+export const listingsRepository: ListingsRepository = isRemoteApiEnabled
+	? remoteListingsRepository
+	: localListingsRepository;

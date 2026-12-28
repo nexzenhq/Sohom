@@ -1,6 +1,6 @@
 import * as ImagePicker from "expo-image-picker";
 import { type Href, useFocusEffect, useRouter } from "expo-router";
-import { useCallback } from "react";
+import { useCallback, useState } from "react";
 import { Pressable, View } from "react-native";
 
 import { AppText } from "@/components/ui/AppText";
@@ -15,10 +15,12 @@ import { Screen } from "@/components/ui/Screen";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { StatRow } from "@/components/ui/StatRow";
 import { Icon } from "@/components/ui/styled";
+import { TextField } from "@/components/ui/TextField";
 import { RADIUS_OPTIONS_KM, useListings } from "@/hooks/useListings";
 import { LANGUAGE_OPTIONS, useStrings } from "@/i18n";
-import { isLive } from "@/services/listings";
 import { roleKey } from "@/lib/design-tokens";
+import { isRemoteApiEnabled } from "@/services/api";
+import { isLive } from "@/services/listings";
 import { useNoticeStore } from "@/stores/notice-store";
 import { usePreferencesStore } from "@/stores/preferences-store";
 import { selectAvatarUri, selectUsername, useSessionStore } from "@/stores/session-store";
@@ -29,12 +31,15 @@ type DefaultRoleOption = "none" | "looking" | "serving";
 const ProfileScreen = () => {
 	const router = useRouter();
 	const t = useStrings();
-	const isAuthenticated = useSessionStore((s) => s.session !== null);
+	const session = useSessionStore((s) => s.session);
+	const isAuthenticated = session !== null;
 	const username = useSessionStore(selectUsername);
 	const avatarUri = useSessionStore(selectAvatarUri);
 	const role = useSessionStore((s) => s.role);
 	const logout = useSessionStore((s) => s.logout);
-	const setAvatarUri = useSessionStore((s) => s.setAvatarUri);
+	const uploadAvatar = useSessionStore((s) => s.uploadAvatar);
+	const removeAvatar = useSessionStore((s) => s.removeAvatar);
+	const updateContact = useSessionStore((s) => s.updateContact);
 	const defaultRole = usePreferencesStore((s) => s.defaultRole);
 	const notificationsEnabled = usePreferencesStore((s) => s.notificationsEnabled);
 	const liteMode = usePreferencesStore((s) => s.liteMode);
@@ -42,6 +47,12 @@ const ProfileScreen = () => {
 	const language = usePreferencesStore((s) => s.language);
 	const updatePreferences = usePreferencesStore((s) => s.updatePreferences);
 	const showNotice = useNoticeStore((s) => s.showNotice);
+
+	const [emailDraft, setEmailDraft] = useState(session?.email ?? "");
+	const [phoneDraft, setPhoneDraft] = useState(session?.phone ?? "");
+	const [savingContact, setSavingContact] = useState(false);
+	const [contactError, setContactError] = useState<string | null>(null);
+	const [photoBusy, setPhotoBusy] = useState(false);
 
 	const {
 		stats,
@@ -68,6 +79,7 @@ const ProfileScreen = () => {
 	);
 
 	const handlePickPhoto = async () => {
+		if (photoBusy) return;
 		const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
 		if (!perm.granted) {
 			showNotice("warning", t.notice.photoAccess);
@@ -82,14 +94,47 @@ const ProfileScreen = () => {
 		});
 
 		if (!result.canceled && result.assets[0]?.uri) {
-			setAvatarUri(result.assets[0].uri);
-			showNotice("success", t.notice.photoUpdated);
+			setPhotoBusy(true);
+			try {
+				const ok = await uploadAvatar(result.assets[0].uri);
+				showNotice(
+					ok ? "success" : "error",
+					ok ? t.notice.photoUpdated : t.notice.actionFailed,
+				);
+			} finally {
+				setPhotoBusy(false);
+			}
 		}
 	};
 
-	const handleRemovePhoto = () => {
-		setAvatarUri(null);
-		showNotice("info", t.notice.photoRemoved);
+	const handleRemovePhoto = async () => {
+		if (photoBusy) return;
+		setPhotoBusy(true);
+		try {
+			const ok = await removeAvatar();
+			showNotice(
+				ok ? "info" : "error",
+				ok ? t.notice.photoRemoved : t.notice.actionFailed,
+			);
+		} finally {
+			setPhotoBusy(false);
+		}
+	};
+
+	const handleSaveContact = async () => {
+		if (savingContact) return;
+		setSavingContact(true);
+		setContactError(null);
+		try {
+			const res = await updateContact({ email: emailDraft, phone: phoneDraft });
+			if (!res.ok) {
+				setContactError(t.auth.errors[res.error]);
+				return;
+			}
+			showNotice("success", t.notice.contactSaved);
+		} finally {
+			setSavingContact(false);
+		}
 	};
 
 	const handleDefaultRole = (next: DefaultRoleOption) => {
@@ -145,6 +190,7 @@ const ProfileScreen = () => {
 				<Pressable
 					accessibilityRole="button"
 					accessibilityLabel={avatarUri ? t.profile.changePhoto : t.profile.addPhoto}
+					disabled={photoBusy}
 					onPress={handlePickPhoto}
 					className="active:opacity-80"
 				>
@@ -159,6 +205,7 @@ const ProfileScreen = () => {
 					<Button
 						size="compact"
 						tone="ghost"
+						loading={photoBusy}
 						label={t.profile.removePhoto}
 						onPress={handleRemovePhoto}
 					/>
@@ -172,6 +219,57 @@ const ProfileScreen = () => {
 						{ label: t.profile.claimed, value: t.num(stats.servingsClaimed) },
 						{ label: t.profile.liveNow, value: t.num(stats.activeBroadcasts) },
 					]}
+				/>
+			</Card>
+
+			<Card className="gap-4">
+				<AppText variant="headline">{t.profile.contactInfo}</AppText>
+				<AppText variant="caption" tone="muted">
+					{t.profile.contactHint}
+				</AppText>
+
+				<TextField
+					label={t.auth.email}
+					icon="mail-outline"
+					value={emailDraft}
+					onChangeText={(text) => {
+						setEmailDraft(text);
+						if (contactError) setContactError(null);
+					}}
+					placeholder={t.auth.emailPlaceholder}
+					keyboardType="email-address"
+					autoCapitalize="none"
+					autoCorrect={false}
+					editable={!savingContact}
+				/>
+
+				<TextField
+					label={t.auth.phone}
+					icon="call-outline"
+					value={phoneDraft}
+					onChangeText={(text) => {
+						setPhoneDraft(text);
+						if (contactError) setContactError(null);
+					}}
+					placeholder={t.auth.phonePlaceholder}
+					keyboardType="phone-pad"
+					autoCapitalize="none"
+					autoCorrect={false}
+					editable={!savingContact}
+				/>
+
+				{contactError ? (
+					<AppText variant="caption" tone="danger">
+						{contactError}
+					</AppText>
+				) : null}
+
+				<Button
+					fullWidth
+					icon="save-outline"
+					label={t.profile.saveContact}
+					loading={savingContact}
+					onPress={handleSaveContact}
 				/>
 			</Card>
 
@@ -249,13 +347,15 @@ const ProfileScreen = () => {
 
 			<Card className="gap-3">
 				<AppText variant="headline">{t.profile.account}</AppText>
-				<Button
-					fullWidth
-					icon="refresh-outline"
-					label={t.profile.resetDemo}
-					loading={pending.reset}
-					onPress={resetDemoListings}
-				/>
+				{!isRemoteApiEnabled ? (
+					<Button
+						fullWidth
+						icon="refresh-outline"
+						label={t.profile.resetDemo}
+						loading={pending.reset}
+						onPress={resetDemoListings}
+					/>
+				) : null}
 				{__DEV__ && currentBroadcast && isLive(currentBroadcast) ? (
 					<Button
 						fullWidth

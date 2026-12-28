@@ -25,6 +25,7 @@ const KIND_BADGE_TONE: Record<PostKind, BadgeTone> = {
 interface CommunityPostCardProps {
 	post: CommunityPost;
 	username: string | null;
+	isAdmin?: boolean;
 	compact?: boolean;
 	rsvpLoading?: boolean;
 	deleteLoading?: boolean;
@@ -37,6 +38,7 @@ interface CommunityPostCardProps {
 export const CommunityPostCard = ({
 	post,
 	username,
+	isAdmin = false,
 	compact = false,
 	rsvpLoading = false,
 	deleteLoading = false,
@@ -46,7 +48,7 @@ export const CommunityPostCard = ({
 }: CommunityPostCardProps) => {
 	const t = useStrings();
 	const showNotice = useNoticeStore((s) => s.showNotice);
-	const isAuthor = username !== null && post.author === username;
+	const canDelete = (username !== null && post.author === username) || isAdmin;
 	const myRsvp = userRsvpStatus(post, username);
 	const counts = countRsvps(post);
 	const hasFunding =
@@ -186,7 +188,7 @@ export const CommunityPostCard = ({
 					</AppText>
 				)}
 
-				{isAuthor && onDelete ? (
+				{canDelete && onDelete ? (
 					<Button
 						size="compact"
 						tone="danger"

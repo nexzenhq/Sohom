@@ -5,16 +5,21 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AppText } from "@/components/ui/AppText";
 import { IconButton } from "@/components/ui/IconButton";
-import { SegmentedControl } from "@/components/ui/SegmentedControl";
-import { ListRow } from "@/components/ui/ListRow";
+import { ListRow, SwitchRow } from "@/components/ui/ListRow";
 import { RoleScope } from "@/components/ui/Screen";
-import { Image } from "@/components/ui/styled";
+import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import type { IconName } from "@/components/ui/styled";
+import { Image } from "@/components/ui/styled";
 import { useDial } from "@/hooks/useDial";
 import { LANGUAGE_OPTIONS, useStrings } from "@/i18n";
 import { SOHOM_CONTACT } from "@/lib/help-contacts";
+import { isRemoteApiEnabled } from "@/services/api";
 import { usePreferencesStore } from "@/stores/preferences-store";
-import { useSessionStore } from "@/stores/session-store";
+import {
+	selectAdminActive,
+	selectIsAdmin,
+	useSessionStore,
+} from "@/stores/session-store";
 
 /**
  * Side menu that slides in from the right over the current screen (a transparent modal).
@@ -26,6 +31,9 @@ const MenuScreen = () => {
 	const t = useStrings();
 	const dial = useDial();
 	const isAuthenticated = useSessionStore((s) => s.session !== null);
+	const isAdmin = useSessionStore(selectIsAdmin);
+	const adminActive = useSessionStore(selectAdminActive);
+	const setAdminModeEnabled = useSessionStore((s) => s.setAdminModeEnabled);
 	const logout = useSessionStore((s) => s.logout);
 	const language = usePreferencesStore((s) => s.language);
 	const updatePreferences = usePreferencesStore((s) => s.updatePreferences);
@@ -129,6 +137,28 @@ const MenuScreen = () => {
 					</View>
 
 					<ScrollView contentContainerClassName="px-5">
+						{isAdmin && isRemoteApiEnabled ? (
+							<View className="my-2 gap-1 rounded-2xl border border-border bg-well px-3.5 py-2.5">
+								<AppText variant="label" tone="accent">
+									{t.admin.section}
+								</AppText>
+								<SwitchRow
+									icon="shield-outline"
+									title={t.admin.toggleLabel}
+									subtitle={t.admin.toggleHint}
+									value={adminActive}
+									onValueChange={setAdminModeEnabled}
+								/>
+								{adminActive ? (
+									<ListRow
+										icon="terminal-outline"
+										title={t.admin.openConsole}
+										onPress={() => go("/admin" as Href)}
+									/>
+								) : null}
+							</View>
+						) : null}
+
 						{items
 							.filter((item) => item.show !== false)
 							.map((item) => (

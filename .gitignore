@@ -60,9 +60,21 @@ GoogleService-Info.plist
 *.db
 *.db-journal
 *.db-wal
+*.db-shm
 *.sqlite
 *.sqlite3
+*.sqlite-wal
+*.sqlite-shm
 *.sql.bak
+
+# Rust backend build artifacts and local runtime data
+server/target/
+server/data/
+server/avatars/
+server/backups/
+server/.env
+server/.env.*
+!server/.env.example
 
 # typescript
 *.tsbuildinfo

@@ -13,7 +13,11 @@ import { TextField } from "@/components/ui/TextField";
 import { useCommunity } from "@/hooks/useCommunity";
 import { useStrings } from "@/i18n";
 import { supportsRsvp } from "@/lib/community";
-import { selectUsername, useSessionStore } from "@/stores/session-store";
+import {
+	selectAdminActive,
+	selectUsername,
+	useSessionStore,
+} from "@/stores/session-store";
 
 const DEMO_PLEDGE_AMOUNTS = [100, 500, 1000] as const;
 
@@ -23,6 +27,7 @@ const CommunityPostDetailScreen = () => {
 	const router = useRouter();
 	const t = useStrings();
 	const username = useSessionStore(selectUsername);
+	const isAdmin = useSessionStore(selectAdminActive);
 	const {
 		posts,
 		pending,
@@ -75,6 +80,7 @@ const CommunityPostDetailScreen = () => {
 					<CommunityPostCard
 						post={post}
 						username={username}
+						isAdmin={isAdmin}
 						rsvpLoading={pending.rsvp}
 						deleteLoading={pending.delete}
 						onToggleRsvp={(status) => toggleRsvp(post.id, status)}
@@ -151,7 +157,7 @@ const CommunityPostDetailScreen = () => {
 						) : (
 							<View className="gap-3">
 								{post.comments.map((comment) => {
-									const isMine = username === comment.author;
+									const canDeleteComment = username === comment.author || isAdmin;
 									return (
 										<View key={comment.id} className="gap-1 rounded-2xl bg-well p-3.5">
 											<View className="flex-row items-center justify-between gap-2">
@@ -165,7 +171,7 @@ const CommunityPostDetailScreen = () => {
 											<AppText variant="callout" tone="muted">
 												{comment.body}
 											</AppText>
-											{isMine ? (
+											{canDeleteComment ? (
 												<Button
 													size="compact"
 													tone="ghost"

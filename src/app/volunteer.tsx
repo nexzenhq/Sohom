@@ -9,7 +9,12 @@ import { IconButton } from "@/components/ui/IconButton";
 import { Screen } from "@/components/ui/Screen";
 import { useVolunteer } from "@/hooks/useVolunteer";
 import { useStrings } from "@/i18n";
-import { selectUsername, useSessionStore } from "@/stores/session-store";
+import { isRemoteApiEnabled } from "@/services/api";
+import {
+	selectAdminActive,
+	selectUsername,
+	useSessionStore,
+} from "@/stores/session-store";
 
 /**
  * Upcoming volunteer events with shifts to sign up for or leave.
@@ -19,6 +24,7 @@ const VolunteerScreen = () => {
 	const router = useRouter();
 	const t = useStrings();
 	const username = useSessionStore(selectUsername);
+	const isAdmin = useSessionStore(selectAdminActive);
 	const { events, isLoading, pending, signUp, leaveShift, deleteEvent } = useVolunteer();
 
 	return (
@@ -35,9 +41,11 @@ const VolunteerScreen = () => {
 				</AppText>
 			</View>
 
-			<AppText variant="caption" tone="subtle" className="px-1">
-				{t.volunteer.demo}
-			</AppText>
+			{!isRemoteApiEnabled ? (
+				<AppText variant="caption" tone="subtle" className="px-1">
+					{t.volunteer.demo}
+				</AppText>
+			) : null}
 
 			{username ? (
 				<Button
@@ -130,7 +138,7 @@ const VolunteerScreen = () => {
 							);
 						})}
 
-						{isOrganizer ? (
+						{isOrganizer || isAdmin ? (
 							<Button
 								size="compact"
 								tone="ghost"

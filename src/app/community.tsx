@@ -12,7 +12,12 @@ import { Screen } from "@/components/ui/Screen";
 import { useCommunity } from "@/hooks/useCommunity";
 import { useStrings } from "@/i18n";
 import { filterPosts } from "@/lib/community";
-import { selectUsername, useSessionStore } from "@/stores/session-store";
+import { isRemoteApiEnabled } from "@/services/api";
+import {
+	selectAdminActive,
+	selectUsername,
+	useSessionStore,
+} from "@/stores/session-store";
 import type { CommunityFilter } from "@/types/community";
 
 const FILTER_ORDER: readonly CommunityFilter[] = [
@@ -28,6 +33,7 @@ const CommunityScreen = () => {
 	const router = useRouter();
 	const t = useStrings();
 	const username = useSessionStore(selectUsername);
+	const isAdmin = useSessionStore(selectAdminActive);
 	const { posts, isLoading, pending, refresh, toggleRsvp, deletePost, resetDemoPosts } =
 		useCommunity();
 	const [filter, setFilter] = useState<CommunityFilter>("all");
@@ -67,13 +73,15 @@ const CommunityScreen = () => {
 					icon="refresh-outline"
 					accessibilityLabel={t.community.resetDemo}
 					variant="card"
-					onPress={resetDemoPosts}
+					onPress={isRemoteApiEnabled ? handleRefresh : resetDemoPosts}
 				/>
 			</View>
 
-			<AppText variant="caption" tone="subtle" className="px-1">
-				{t.community.demoBanner}
-			</AppText>
+			{!isRemoteApiEnabled ? (
+				<AppText variant="caption" tone="subtle" className="px-1">
+					{t.community.demoBanner}
+				</AppText>
+			) : null}
 
 			<View className="flex-row flex-wrap gap-2">
 				{username ? (
@@ -127,6 +135,7 @@ const CommunityScreen = () => {
 					key={post.id}
 					post={post}
 					username={username}
+					isAdmin={isAdmin}
 					compact
 					rsvpLoading={pending.rsvp}
 					deleteLoading={pending.delete}

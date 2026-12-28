@@ -10,11 +10,16 @@ export interface GeoPoint {
 
 export interface AuthSession {
 	username: string;
+	email?: string | null;
+	phone?: string | null;
+	isAdmin?: boolean;
 	signedInAt: number;
 }
 
 export interface UserAccount {
 	username: string;
+	email?: string | null;
+	phone?: string | null;
 	password: string;
 	createdAt: number;
 }
@@ -42,6 +47,8 @@ export interface FoodListing {
 	remainingServings: number;
 	serverName: string;
 	location: GeoPoint;
+	/** Set by the server when coordinates are already fuzzed for privacy. */
+	locationApproximate?: boolean;
 	status: ListingStatus;
 	createdAt: number;
 	expiresAt: number;
@@ -103,7 +110,13 @@ export type AuthError =
 	| "usernameTooShort"
 	| "passwordTooShort"
 	| "usernameReserved"
-	| "usernameTaken";
+	| "usernameTaken"
+	| "contactRequired"
+	| "invalidEmail"
+	| "invalidPhone"
+	| "emailTaken"
+	| "phoneTaken"
+	| "networkError";
 
 export interface UserStats {
 	mealsShared: number;

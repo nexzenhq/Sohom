@@ -13,7 +13,10 @@ import { useSessionStore } from "@/stores/session-store";
 
 type AuthMode = "signin" | "register";
 
-/** Sign-in / register form. Owns its own form state and calls `login` / `register` from the session store. */
+/**
+ * Sign-in and registration card supporting username, email, and phone number.
+ * Users can register with an email, a phone number, or both, and sign in with any of them.
+ */
 export const AuthCard = () => {
 	const t = useStrings();
 	const login = useSessionStore((s) => s.login);
@@ -21,15 +24,18 @@ export const AuthCard = () => {
 	const showNotice = useNoticeStore((s) => s.showNotice);
 	const [authMode, setAuthMode] = useState<AuthMode>("signin");
 	const [inputUser, setInputUser] = useState("");
+	const [inputEmail, setInputEmail] = useState("");
+	const [inputPhone, setInputPhone] = useState("");
 	const [inputPass, setInputPass] = useState("");
 	const [confirmPass, setConfirmPass] = useState("");
 	const [showPassword, setShowPassword] = useState(false);
 	const [errorMsg, setErrorMsg] = useState<string | null>(null);
+	const [isSubmitting, setIsSubmitting] = useState(false);
+
 	const authTabs = [
 		{ value: "signin", label: t.auth.signIn },
 		{ value: "register", label: t.auth.createAccount },
 	] as const;
-	const [isSubmitting, setIsSubmitting] = useState(false);
 
 	const isSignIn = authMode === "signin";
 
@@ -39,7 +45,6 @@ export const AuthCard = () => {
 		setConfirmPass("");
 	};
 
-	// Wraps a setter so typing also clears any visible error.
 	const handleFieldChange = (setter: (text: string) => void) => (text: string) => {
 		setter(text);
 		if (errorMsg) setErrorMsg(null);
@@ -56,7 +61,12 @@ export const AuthCard = () => {
 		try {
 			const result = isSignIn
 				? await login(inputUser, inputPass)
-				: await register(inputUser, inputPass);
+				: await register({
+						username: inputUser,
+						email: inputEmail,
+						phone: inputPhone,
+						password: inputPass,
+					});
 
 			if (!result.ok) {
 				setErrorMsg(t.auth.errors[result.error]);
@@ -81,11 +91,13 @@ export const AuthCard = () => {
 
 			<View className="gap-4">
 				<TextField
-					label={t.auth.username}
+					label={isSignIn ? t.auth.identifier : t.auth.username}
 					icon="person-outline"
 					value={inputUser}
 					onChangeText={handleFieldChange(setInputUser)}
-					placeholder={t.auth.usernamePlaceholder}
+					placeholder={
+						isSignIn ? t.auth.identifierPlaceholder : t.auth.usernamePlaceholder
+					}
 					autoCapitalize="none"
 					autoCorrect={false}
 					autoComplete="username"
@@ -93,6 +105,44 @@ export const AuthCard = () => {
 					returnKeyType="next"
 					editable={!isSubmitting}
 				/>
+
+				{!isSignIn ? (
+					<>
+						<TextField
+							label={t.auth.email}
+							icon="mail-outline"
+							value={inputEmail}
+							onChangeText={handleFieldChange(setInputEmail)}
+							placeholder={t.auth.emailPlaceholder}
+							keyboardType="email-address"
+							autoCapitalize="none"
+							autoCorrect={false}
+							autoComplete="email"
+							textContentType="emailAddress"
+							returnKeyType="next"
+							editable={!isSubmitting}
+						/>
+
+						<TextField
+							label={t.auth.phone}
+							icon="call-outline"
+							value={inputPhone}
+							onChangeText={handleFieldChange(setInputPhone)}
+							placeholder={t.auth.phonePlaceholder}
+							keyboardType="phone-pad"
+							autoCapitalize="none"
+							autoCorrect={false}
+							autoComplete="tel"
+							textContentType="telephoneNumber"
+							returnKeyType="next"
+							editable={!isSubmitting}
+						/>
+
+						<AppText variant="caption" tone="muted">
+							{t.auth.contactHint}
+						</AppText>
+					</>
+				) : null}
 
 				<TextField
 					label={t.auth.password}

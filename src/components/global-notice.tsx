@@ -46,11 +46,13 @@ const SwipeableNotice = ({
 	}));
 
 	return (
-		<GestureDetector gesture={pan}>
-			<Animated.View entering={motion.dropIn} exiting={motion.liftOut} style={style}>
-				<Notice notice={notice} onDismiss={onDismiss} />
-			</Animated.View>
-		</GestureDetector>
+		<Animated.View entering={motion.dropIn} exiting={motion.liftOut}>
+			<GestureDetector gesture={pan}>
+				<Animated.View style={style}>
+					<Notice notice={notice} onDismiss={onDismiss} />
+				</Animated.View>
+			</GestureDetector>
+		</Animated.View>
 	);
 };
 

@@ -1,3 +1,4 @@
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
 import { Linking, Share, View } from "react-native";
 
@@ -17,9 +18,15 @@ import {
 	minutesLeft,
 	waitingPins,
 } from "@/lib/listing-display";
+import { adminApi } from "@/services/admin";
+import { isRemoteApiEnabled } from "@/services/api";
 import { isLive } from "@/services/listings";
 import { useNoticeStore } from "@/stores/notice-store";
-import { selectUsername, useSessionStore } from "@/stores/session-store";
+import {
+	selectAdminActive,
+	selectUsername,
+	useSessionStore,
+} from "@/stores/session-store";
 import type { FoodListing } from "@/types/food";
 
 /** Time left (amber when ending soon) and food tags, as small badges. */
@@ -92,9 +99,21 @@ interface ListingCardProps {
 export const ListingCard = ({ listing, onClose }: ListingCardProps) => {
 	const t = useStrings();
 	const router = useRouter();
+	const queryClient = useQueryClient();
 	const username = useSessionStore(selectUsername);
+	const isAdmin = useSessionStore(selectAdminActive);
+	const showNotice = useNoticeStore((s) => s.showNotice);
 	const openDirections = useOpenDirections();
 	const shareListing = useShareListing();
+	const adminRemoveMutation = useMutation({
+		mutationFn: () => adminApi.deleteListing(listing.id),
+		onSuccess: () => {
+			showNotice("info", t.admin.listingRemoved);
+			void queryClient.invalidateQueries({ queryKey: ["listings"] });
+			onClose?.();
+		},
+		onError: () => showNotice("error", t.notice.actionFailed),
+	});
 	const {
 		pending,
 		claimListing,
@@ -216,6 +235,17 @@ export const ListingCard = ({ listing, onClose }: ListingCardProps) => {
 					icon="share-social-outline"
 					label={t.claim.share}
 					onPress={() => shareListing(listing)}
+				/>
+			) : null}
+
+			{isAdmin && isRemoteApiEnabled ? (
+				<Button
+					tone="danger"
+					size="compact"
+					icon="trash-outline"
+					label={t.admin.removeListingAdmin}
+					loading={adminRemoveMutation.isPending}
+					onPress={() => adminRemoveMutation.mutate()}
 				/>
 			) : null}
 		</Card>

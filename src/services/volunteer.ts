@@ -1,3 +1,4 @@
+import { apiRequest, isRemoteApiEnabled } from "@/services/api";
 import { serial, storage } from "@/services/storage";
 import type { VolunteerEvent, VolunteerShift } from "@/types/volunteer";
 
@@ -95,7 +96,7 @@ const updateShift = (
  * Local AsyncStorage mock: data stays on this phone, so it only demos the flow.
  * Needs a shared backend before volunteers on different phones can coordinate.
  */
-export const volunteerRepository: VolunteerRepository = {
+const localVolunteerRepository: VolunteerRepository = {
 	listUpcoming: () =>
 		serial(async () => {
 			const now = Date.now();
@@ -150,3 +151,49 @@ export const volunteerRepository: VolunteerRepository = {
 				: null,
 		),
 };
+
+const remoteVolunteerRepository: VolunteerRepository = {
+	listUpcoming: () => apiRequest<VolunteerEvent[]>("/v1/volunteer/events"),
+
+	createEvent: (input) =>
+		apiRequest<VolunteerEvent>("/v1/volunteer/events", {
+			method: "POST",
+			body: {
+				title: input.title,
+				place: input.place,
+				notes: input.notes,
+				startsAt: input.startsAt,
+				shiftHours: input.shiftHours,
+				shiftCount: input.shiftCount,
+				slotsPerShift: input.slotsPerShift,
+			},
+		}),
+
+	deleteEvent: async (id) => {
+		const res = await apiRequest<{ ok: boolean }>(
+			`/v1/volunteer/events/${encodeURIComponent(id)}`,
+			{ method: "DELETE" },
+		);
+		return res.ok;
+	},
+
+	signUp: async (eventId, shiftId) => {
+		const res = await apiRequest<{ ok: boolean }>(
+			`/v1/volunteer/events/${encodeURIComponent(eventId)}/shifts/${encodeURIComponent(shiftId)}/signup`,
+			{ method: "POST" },
+		);
+		return res.ok;
+	},
+
+	leaveShift: async (eventId, shiftId) => {
+		const res = await apiRequest<{ ok: boolean }>(
+			`/v1/volunteer/events/${encodeURIComponent(eventId)}/shifts/${encodeURIComponent(shiftId)}/signup`,
+			{ method: "DELETE" },
+		);
+		return res.ok;
+	},
+};
+
+export const volunteerRepository: VolunteerRepository = isRemoteApiEnabled
+	? remoteVolunteerRepository
+	: localVolunteerRepository;

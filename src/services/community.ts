@@ -1,4 +1,5 @@
 import { parsePartnerOrgs, supportsRsvp } from "@/lib/community";
+import { apiRequest, isRemoteApiEnabled } from "@/services/api";
 import { serial, storage } from "@/services/storage";
 import type { CommunityPost, PostKind, RsvpStatus } from "@/types/community";
 
@@ -170,8 +171,8 @@ const updatePost = (
 		return updated;
 	});
 
-/** Local AsyncStorage mock. Swap with your self-hosted SQL API behind the same interface. */
-export const communityRepository: CommunityRepository = {
+/** Local AsyncStorage mock used when `EXPO_PUBLIC_API_URL` is unset. */
+const localCommunityRepository: CommunityRepository = {
 	listPosts: () =>
 		serial(async () => {
 			const all = await loadPosts();
@@ -288,3 +289,68 @@ export const communityRepository: CommunityRepository = {
 			return seeded;
 		}),
 };
+
+const remoteCommunityRepository: CommunityRepository = {
+	listPosts: () => apiRequest<CommunityPost[]>("/v1/community/posts"),
+
+	createPost: (input) =>
+		apiRequest<CommunityPost>("/v1/community/posts", {
+			method: "POST",
+			body: {
+				kind: input.kind,
+				title: input.title,
+				body: input.body,
+				orgName: input.orgName,
+				area: input.area,
+				whenLabel: input.whenLabel,
+				partnerOrgs: input.partnerOrgs ?? [],
+				fundingGoalBdt: input.fundingGoalBdt,
+				ctaLabel: input.ctaLabel,
+				ctaUrl: input.ctaUrl,
+			},
+		}),
+
+	deletePost: async (id) => {
+		const res = await apiRequest<{ ok: boolean }>(
+			`/v1/community/posts/${encodeURIComponent(id)}`,
+			{ method: "DELETE" },
+		);
+		return res.ok;
+	},
+
+	toggleRsvp: (postId, _username, status) =>
+		apiRequest<CommunityPost | null>(
+			`/v1/community/posts/${encodeURIComponent(postId)}/rsvp`,
+			{ method: "POST", body: { status } },
+		),
+
+	addComment: (postId, _author, body) =>
+		apiRequest<CommunityPost | null>(
+			`/v1/community/posts/${encodeURIComponent(postId)}/comments`,
+			{ method: "POST", body: { body } },
+		),
+
+	deleteComment: (postId, commentId) =>
+		apiRequest<CommunityPost | null>(
+			`/v1/community/posts/${encodeURIComponent(postId)}/comments/${encodeURIComponent(commentId)}`,
+			{ method: "DELETE" },
+		),
+
+	togglePartnerOrg: (postId, orgName) =>
+		apiRequest<CommunityPost | null>(
+			`/v1/community/posts/${encodeURIComponent(postId)}/partners`,
+			{ method: "POST", body: { orgName } },
+		),
+
+	pledgeFunding: (postId, amountBdt) =>
+		apiRequest<CommunityPost | null>(
+			`/v1/community/posts/${encodeURIComponent(postId)}/pledge`,
+			{ method: "POST", body: { amountBdt } },
+		),
+
+	resetDemoPosts: () => apiRequest<CommunityPost[]>("/v1/community/posts"),
+};
+
+export const communityRepository: CommunityRepository = isRemoteApiEnabled
+	? remoteCommunityRepository
+	: localCommunityRepository;
