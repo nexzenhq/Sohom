@@ -1,4 +1,5 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { File } from "expo-file-system";
 import * as SecureStore from "expo-secure-store";
 import { Platform } from "react-native";
 
@@ -144,13 +145,8 @@ export const uploadAvatarFile = async (localUri: string): Promise<string | null>
 		const blob = await (await fetch(localUri)).blob();
 		form.append("file", blob, "avatar.jpg");
 	} else {
-		// React Native's FormData accepts `{ uri, name, type }` file descriptors.
-		const filePart = {
-			uri: localUri,
-			name: "avatar.jpg",
-			type: "image/jpeg",
-		};
-		form.append("file", filePart as unknown as Blob);
+		// Expo's fetch rejects React Native's `{ uri, name, type }` parts, so send a File.
+		form.append("file", new File(localUri));
 	}
 
 	const controller = new AbortController();
