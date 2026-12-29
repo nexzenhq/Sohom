@@ -76,6 +76,16 @@ pub struct VolunteerShiftDto {
     pub ends_at: i64,
     pub slots: i64,
     pub volunteers: Vec<String>,
+    /// Filled for the event's organizer only.
+    pub contacts: Vec<VolunteerContactDto>,
+}
+
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct VolunteerContactDto {
+    pub username: String,
+    pub full_name: String,
+    pub phone: String,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -141,6 +151,7 @@ pub struct AuthUserDto {
     pub username: String,
     pub email: Option<String>,
     pub phone: Option<String>,
+    pub account_type: String,
     pub created_at: i64,
     pub avatar_url: Option<String>,
     pub is_admin: bool,

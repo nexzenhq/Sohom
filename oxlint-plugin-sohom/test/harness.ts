@@ -1,9 +1,14 @@
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 
 const PLUGIN_PATH = resolve(import.meta.dir, "../index.ts");
-const OXLINT = resolve(import.meta.dir, "../../node_modules/.bin/oxlint");
+const OXLINT = resolve(
+	import.meta.dir,
+	process.platform === "win32"
+		? "../../node_modules/.bin/oxlint.exe"
+		: "../../node_modules/.bin/oxlint",
+);
 
 /**
  * Lints `source` as `filename` with only `sohom/<rule>` enabled and returns how many
@@ -18,7 +23,7 @@ export const countReports = (
 	try {
 		const file = join(dir, filename);
 		const configPath = join(dir, ".oxlintrc.json");
-		Bun.spawnSync(["mkdir", "-p", join(file, "..")]);
+		mkdirSync(dirname(file), { recursive: true });
 		writeFileSync(file, source);
 		writeFileSync(
 			configPath,

@@ -27,7 +27,6 @@ const NewCommunityPostScreen = () => {
 	const [whenLabel, setWhenLabel] = useState("");
 	const [orgName, setOrgName] = useState("");
 	const [partnersText, setPartnersText] = useState("");
-	const [goalText, setGoalText] = useState("");
 	const [ctaLabel, setCtaLabel] = useState("");
 	const [ctaUrl, setCtaUrl] = useState("");
 
@@ -39,7 +38,6 @@ const NewCommunityPostScreen = () => {
 	const canSubmit = title.trim().length > 0 && body.trim().length > 0;
 
 	const handleSubmit = () => {
-		const parsedGoal = Number.parseInt(goalText.replace(/[^0-9]/g, ""), 10);
 		createPost(
 			{
 				kind,
@@ -49,10 +47,6 @@ const NewCommunityPostScreen = () => {
 				whenLabel: kind === "help" || kind === "ngo_campaign" ? whenLabel : undefined,
 				orgName: kind === "ngo_campaign" || kind === "sponsor" ? orgName : undefined,
 				partnerOrgs: kind === "ngo_campaign" ? parsePartnerOrgs(partnersText) : undefined,
-				fundingGoalBdt:
-					kind === "ngo_campaign" && Number.isFinite(parsedGoal) && parsedGoal > 0
-						? parsedGoal
-						: undefined,
 				ctaLabel: kind === "sponsor" ? ctaLabel : undefined,
 				ctaUrl: kind === "sponsor" ? ctaUrl : undefined,
 			},
@@ -133,25 +127,14 @@ const NewCommunityPostScreen = () => {
 				) : null}
 
 				{kind === "ngo_campaign" ? (
-					<>
-						<TextField
-							label={t.community.form.partnersLabel}
-							icon="people-outline"
-							value={partnersText}
-							onChangeText={setPartnersText}
-							placeholder={t.community.form.partnersPlaceholder}
-							maxLength={140}
-						/>
-						<TextField
-							label={t.community.form.goalLabel}
-							icon="cash-outline"
-							value={goalText}
-							onChangeText={setGoalText}
-							placeholder={t.community.form.goalPlaceholder}
-							keyboardType="number-pad"
-							maxLength={9}
-						/>
-					</>
+					<TextField
+						label={t.community.form.partnersLabel}
+						icon="people-outline"
+						value={partnersText}
+						onChangeText={setPartnersText}
+						placeholder={t.community.form.partnersPlaceholder}
+						maxLength={140}
+					/>
 				) : null}
 
 				{kind === "sponsor" ? (

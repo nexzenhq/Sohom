@@ -17,7 +17,7 @@ export const SegmentedControl = <T extends string>({
 	onChange,
 }: SegmentedControlProps<T>) => {
 	return (
-		<View className="flex-row rounded-full bg-well p-1">
+		<View className="flex-row overflow-hidden rounded-[26px] bg-well p-1">
 			{options.map((option) => {
 				const active = option.value === value;
 				return (
@@ -27,7 +27,7 @@ export const SegmentedControl = <T extends string>({
 						accessibilityState={{ selected: active }}
 						onPress={() => onChange(option.value)}
 						className={cn(
-							"min-h-11 flex-1 items-center justify-center rounded-full",
+							"min-h-11 flex-1 items-center justify-center overflow-hidden rounded-[22px]",
 							active && "bg-raised",
 						)}
 					>

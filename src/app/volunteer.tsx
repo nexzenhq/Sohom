@@ -1,15 +1,18 @@
 import { type Href, useRouter } from "expo-router";
-import { ActivityIndicator, View } from "react-native";
+import { ActivityIndicator, Linking, View } from "react-native";
 
 import { AppText } from "@/components/ui/AppText";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
+import { EmptyState } from "@/components/ui/EmptyState";
 import { IconButton } from "@/components/ui/IconButton";
+import { ListRow } from "@/components/ui/ListRow";
+import { LoadError } from "@/components/ui/LoadError";
 import { Screen } from "@/components/ui/Screen";
 import { useVolunteer } from "@/hooks/useVolunteer";
 import { useStrings } from "@/i18n";
-import { isRemoteApiEnabled } from "@/services/api";
+import { useNoticeStore } from "@/stores/notice-store";
 import {
 	selectAdminActive,
 	selectUsername,
@@ -18,14 +21,22 @@ import {
 
 /**
  * Upcoming volunteer events with shifts to sign up for or leave.
- * Volunteer names are shown to the organizer only; everyone else sees counts.
+ * Volunteer names and phones are shown to the organizer only; everyone else sees counts.
  */
 const VolunteerScreen = () => {
 	const router = useRouter();
 	const t = useStrings();
 	const username = useSessionStore(selectUsername);
 	const isAdmin = useSessionStore(selectAdminActive);
-	const { events, isLoading, pending, signUp, leaveShift, deleteEvent } = useVolunteer();
+	const showNotice = useNoticeStore((s) => s.showNotice);
+	const { events, isLoading, loadFailed, refresh, pending, leaveShift, deleteEvent } =
+		useVolunteer();
+
+	const callVolunteer = (phone: string) => {
+		Linking.openURL(`tel:${phone}`).catch(() =>
+			showNotice("error", t.notice.cantOpenLink),
+		);
+	};
 
 	return (
 		<Screen role="none">
@@ -39,23 +50,18 @@ const VolunteerScreen = () => {
 				<AppText variant="headline" className="flex-1">
 					{t.volunteer.title}
 				</AppText>
+				{username ? (
+					<Button
+						size="compact"
+						tone="primary"
+						icon="add"
+						label={t.volunteer.create}
+						onPress={() => router.push("/volunteer-new" as Href)}
+					/>
+				) : null}
 			</View>
 
-			{!isRemoteApiEnabled ? (
-				<AppText variant="caption" tone="subtle" className="px-1">
-					{t.volunteer.demo}
-				</AppText>
-			) : null}
-
-			{username ? (
-				<Button
-					fullWidth
-					tone="primary"
-					icon="add"
-					label={t.volunteer.create}
-					onPress={() => router.push("/volunteer-new" as Href)}
-				/>
-			) : (
+			{username ? null : (
 				<Card>
 					<AppText variant="callout" tone="muted">
 						{t.volunteer.signedOut}
@@ -64,11 +70,14 @@ const VolunteerScreen = () => {
 			)}
 
 			{isLoading ? <ActivityIndicator colorClassName="accent-accent" /> : null}
-			{!isLoading && events.length === 0 ? (
+			{loadFailed ? <LoadError onRetry={refresh} /> : null}
+			{!isLoading && !loadFailed && events.length === 0 ? (
 				<Card>
-					<AppText variant="callout" tone="muted">
-						{t.volunteer.empty}
-					</AppText>
+					<EmptyState
+						icon="calendar-outline"
+						title={t.volunteer.empty}
+						hint={t.volunteer.emptyHint}
+					/>
 				</Card>
 			) : null}
 
@@ -123,17 +132,29 @@ const VolunteerScreen = () => {
 												tone="primary"
 												icon={full ? undefined : "hand-right-outline"}
 												label={full ? t.volunteer.full : t.volunteer.signUp}
-												loading={pending.signUp}
 												disabled={full || !username}
-												onPress={() => signUp(event.id, shift.id)}
+												onPress={() =>
+													router.push({
+														pathname: "/volunteer-signup",
+														params: { eventId: event.id, shiftId: shift.id },
+													})
+												}
 											/>
 										)}
 									</View>
-									{isOrganizer && shift.volunteers.length > 0 ? (
-										<AppText variant="caption" tone="subtle">
-											{shift.volunteers.join(", ")}
-										</AppText>
-									) : null}
+									{isOrganizer
+										? shift.contacts?.map((contact) => (
+												<ListRow
+													key={contact.username}
+													icon="call-outline"
+													title={contact.fullName || contact.username}
+													subtitle={contact.phone || undefined}
+													onPress={
+														contact.phone ? () => callVolunteer(contact.phone) : undefined
+													}
+												/>
+											))
+										: null}
 								</View>
 							);
 						})}

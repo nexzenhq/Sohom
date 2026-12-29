@@ -1,5 +1,10 @@
 export type Role = "looking" | "serving";
 export type FoodRole = Role | null;
+export type AccountType = "general" | "host";
+
+/** Maps an account type to the internal role used by meal queries and screens. */
+export const accountRole = (accountType: AccountType): Role =>
+	accountType === "host" ? "serving" : "looking";
 
 export interface GeoPoint {
 	latitude: number;
@@ -12,16 +17,9 @@ export interface AuthSession {
 	username: string;
 	email?: string | null;
 	phone?: string | null;
+	accountType?: AccountType;
 	isAdmin?: boolean;
 	signedInAt: number;
-}
-
-export interface UserAccount {
-	username: string;
-	email?: string | null;
-	phone?: string | null;
-	password: string;
-	createdAt: number;
 }
 
 export type ListingStatus = "active" | "paused" | "claimed" | "expired";
@@ -59,24 +57,6 @@ export interface FoodListing {
 	distanceKm?: number;
 }
 
-export type MutationType =
-	| "create"
-	| "edit"
-	| "extend"
-	| "renew"
-	| "pause"
-	| "resume"
-	| "claim"
-	| "unclaim"
-	| "pickup";
-
-export interface QueuedMutation {
-	id: string;
-	type: MutationType;
-	payload: Record<string, unknown>;
-	createdAt: number;
-}
-
 export type NoticeLevel = "info" | "success" | "warning" | "error";
 
 export interface UiNotice {
@@ -90,17 +70,18 @@ export type Language = "en" | "bn";
 
 export type ExploreView = "map" | "list";
 
+export type ThemePreference = "system" | "light" | "dark";
+
 export interface UserPreferences {
-	defaultRole: FoodRole;
 	language: Language;
+	/** Light, dark, or follow system appearance. */
+	theme: ThemePreference;
 	/** Map or text list on the explore screen. The list skips map tiles, so it suits slow data. */
 	exploreView: ExploreView;
 	/** True once the welcome screen is done. Location is only requested after it. */
 	hasOnboarded: boolean;
 	notificationsEnabled: boolean;
 	devPerfMonitorEnabled: boolean;
-	/** Low-end phones: turns off decorative animation. */
-	liteMode: boolean;
 }
 
 /** Why sign-in or sign-up failed. The UI turns it into copy in the user's language. */
@@ -116,18 +97,11 @@ export type AuthError =
 	| "invalidPhone"
 	| "emailTaken"
 	| "phoneTaken"
+	| "tooManyAttempts"
 	| "networkError";
 
 export interface UserStats {
 	mealsShared: number;
 	servingsClaimed: number;
 	activeBroadcasts: number;
-}
-
-export interface ActivityEntry {
-	id: string;
-	/** Title of the listing it touched, or null if that listing is gone. */
-	title: string | null;
-	timestamp: number;
-	type: MutationType;
 }

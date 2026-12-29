@@ -7,7 +7,6 @@ import { Card } from "@/components/ui/Card";
 import { useStrings } from "@/i18n";
 import {
 	countRsvps,
-	fundingProgressPct,
 	safeExternalUrl,
 	supportsRsvp,
 	userRsvpStatus,
@@ -51,27 +50,16 @@ export const CommunityPostCard = ({
 	const canDelete = (username !== null && post.author === username) || isAdmin;
 	const myRsvp = userRsvpStatus(post, username);
 	const counts = countRsvps(post);
-	const hasFunding =
-		post.kind === "ngo_campaign" &&
-		post.fundingGoalBdt !== undefined &&
-		post.fundingGoalBdt > 0;
-	const progressPct = hasFunding
-		? fundingProgressPct(post.fundingRaisedBdt, post.fundingGoalBdt)
-		: 0;
-
 	const metaParts = [
 		post.orgName ?? t.community.by(post.author),
 		post.area,
 		t.day(post.createdAt),
 	].filter(Boolean);
 
+	const sponsorUrl = post.kind === "sponsor" ? safeExternalUrl(post.ctaUrl) : null;
 	const handleSponsorCta = () => {
-		const url = safeExternalUrl(post.ctaUrl);
-		if (!url) {
-			showNotice("info", t.notice.sponsorDemoCta);
-			return;
-		}
-		Linking.openURL(url).catch(() => showNotice("info", t.notice.sponsorDemoCta));
+		if (!sponsorUrl) return;
+		Linking.openURL(sponsorUrl).catch(() => showNotice("error", t.notice.cantOpenLink));
 	};
 
 	return (
@@ -113,28 +101,7 @@ export const CommunityPostCard = ({
 				</View>
 			) : null}
 
-			{hasFunding && post.fundingGoalBdt ? (
-				<View className="gap-1.5 rounded-2xl bg-well p-3">
-					<AppText variant="label" tone="muted">
-						{t.community.ngo.fundingTitle}
-					</AppText>
-					<View className="h-2 overflow-hidden rounded-full bg-raised">
-						<View
-							className="h-full rounded-full bg-success"
-							style={{ width: `${progressPct}%` }}
-						/>
-					</View>
-					<AppText variant="caption" tone="subtle">
-						{t.community.ngo.fundingProgress(
-							(post.fundingRaisedBdt ?? 0).toLocaleString(),
-							post.fundingGoalBdt.toLocaleString(),
-							progressPct,
-						)}
-					</AppText>
-				</View>
-			) : null}
-
-			{post.kind === "sponsor" ? (
+			{sponsorUrl ? (
 				<Button
 					size="compact"
 					tone="primary"

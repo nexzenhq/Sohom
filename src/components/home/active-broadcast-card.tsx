@@ -1,15 +1,16 @@
 import { View } from "react-native";
 
 import { BroadcastActions } from "@/components/broadcast-actions";
-import { AppText } from "@/components/ui/AppText";
-import { Badge, type BadgeTone } from "@/components/ui/Badge";
-import { Button } from "@/components/ui/Button";
-import { Card } from "@/components/ui/Card";
 import {
 	ConfirmPickupButton,
 	ListingBadges,
 	useShareListing,
 } from "@/components/listing-card";
+import { AppText } from "@/components/ui/AppText";
+import { Badge, type BadgeTone } from "@/components/ui/Badge";
+import { Button } from "@/components/ui/Button";
+import { Card } from "@/components/ui/Card";
+import { IconButton } from "@/components/ui/IconButton";
 import type { ListingsPending } from "@/hooks/useListings";
 import { useStrings } from "@/i18n";
 import { isLive } from "@/services/listings";
@@ -29,10 +30,11 @@ interface ActiveBroadcastCardProps {
 	onExtend: (broadcast: FoodListing) => void;
 	onEdit: (broadcast: FoodListing) => void;
 	onRenew: (broadcast: FoodListing) => void;
+	onEnd: (broadcast: FoodListing) => void;
 	onStart: () => void;
 }
 
-/** The server's current broadcast with its actions, or a start prompt. */
+/** The server's current meal with its actions, or a start prompt. */
 export const ActiveBroadcastCard = ({
 	broadcast,
 	pending,
@@ -40,6 +42,7 @@ export const ActiveBroadcastCard = ({
 	onExtend,
 	onEdit,
 	onRenew,
+	onEnd,
 	onStart,
 }: ActiveBroadcastCardProps) => {
 	const t = useStrings();
@@ -67,18 +70,29 @@ export const ActiveBroadcastCard = ({
 	const left = broadcast.remainingServings;
 	return (
 		<Card className="gap-3 p-4">
-			<View className="flex-row items-start justify-between gap-3">
+			<View className="flex-row items-start justify-between gap-2">
 				<View className="flex-1 gap-0.5">
 					<AppText variant="label" tone="muted">
 						{t.broadcast.yours}
 					</AppText>
 					<AppText variant="headline">{broadcast.title}</AppText>
 				</View>
-				<Badge
-					label={t.status[broadcast.status]}
-					tone={STATUS_TONE[broadcast.status]}
-					dot
-				/>
+				<View className="flex-row items-center gap-1.5">
+					{isLive(broadcast) ? (
+						<>
+							<Badge
+								label={t.status[broadcast.status]}
+								tone={STATUS_TONE[broadcast.status]}
+								dot
+							/>
+							<IconButton
+								icon="share-social-outline"
+								accessibilityLabel={t.claim.share}
+								onPress={() => shareListing(broadcast)}
+							/>
+						</>
+					) : null}
+				</View>
 			</View>
 
 			<View className="gap-1.5">
@@ -103,20 +117,11 @@ export const ActiveBroadcastCard = ({
 				onExtend={() => onExtend(broadcast)}
 				onEdit={() => onEdit(broadcast)}
 				onRenew={() => onRenew(broadcast)}
+				onEnd={() => onEnd(broadcast)}
 				onStartNew={onStart}
 			/>
 
 			<ConfirmPickupButton listing={broadcast} />
-
-			{isLive(broadcast) ? (
-				<Button
-					tone="ghost"
-					size="compact"
-					icon="share-social-outline"
-					label={t.claim.share}
-					onPress={() => shareListing(broadcast)}
-				/>
-			) : null}
 		</Card>
 	);
 };

@@ -5,10 +5,7 @@ import { Platform } from "react-native";
 const TOKEN_KEY = "sohom_auth_token";
 const REQUEST_TIMEOUT_MS = 12_000;
 
-export const API_BASE_URL =
-	process.env.EXPO_PUBLIC_API_URL?.trim().replace(/\/+$/, "") || null;
-
-export const isRemoteApiEnabled = API_BASE_URL !== null;
+const API_BASE_URL = process.env.EXPO_PUBLIC_API_URL?.trim().replace(/\/+$/, "") || null;
 
 let cachedToken: string | null | undefined;
 
@@ -139,7 +136,6 @@ export const apiRequest = async <T>(
 
 /** Uploads a local picked avatar photo to the Rust server for 256px JPEG compression. */
 export const uploadAvatarFile = async (localUri: string): Promise<string | null> => {
-	if (!API_BASE_URL) return localUri;
 	const token = await getAuthToken();
 	if (!token) throw new ApiError(401, "unauthorized", "Sign in required");
 

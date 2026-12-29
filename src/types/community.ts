@@ -17,10 +17,7 @@ export interface PostComment {
 	createdAt: number;
 }
 
-/**
- * One post in the Community space. Flat, SQL-friendly fields so the local
- * AsyncStorage mock can be swapped for a self-hosted SQL API without changing UI.
- */
+/** One post in the Community space, as the server returns it. */
 export interface CommunityPost {
 	id: string;
 	kind: PostKind;
@@ -35,9 +32,6 @@ export interface CommunityPost {
 	whenLabel?: string;
 	/** Participating NGOs collaborating on an NGO campaign. */
 	partnerOrgs: string[];
-	/** Optional funding goal and demo raised total in BDT for NGO campaigns. */
-	fundingGoalBdt?: number;
-	fundingRaisedBdt?: number;
 	/** Sponsor ad call-to-action button label and optional destination link. */
 	ctaLabel?: string;
 	ctaUrl?: string;

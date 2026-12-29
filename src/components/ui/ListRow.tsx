@@ -15,7 +15,7 @@ export interface ListRowProps {
 	/** Right-side slot. Defaults to a chevron when the row is pressable. */
 	trailing?: ReactNode;
 	onPress?: () => void;
-	/** Defaults to the title. */
+	/** Defaults to the title and subtitle. */
 	accessibilityLabel?: string;
 	className?: string;
 }
@@ -60,7 +60,9 @@ export const ListRow = ({
 		<PressableScale
 			pressedScale={0.98}
 			accessibilityRole="button"
-			accessibilityLabel={accessibilityLabel}
+			accessibilityLabel={
+				accessibilityLabel ?? [title, subtitle].filter(Boolean).join(", ")
+			}
 			onPress={onPress}
 			className={cn(classes, "active:opacity-70")}
 		>

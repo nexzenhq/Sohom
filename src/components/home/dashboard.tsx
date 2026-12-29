@@ -1,41 +1,46 @@
-import { type Href, useFocusEffect, useRouter } from "expo-router";
+import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useMemo } from "react";
 import { View } from "react-native";
 
 import { ActiveBroadcastCard } from "@/components/home/active-broadcast-card";
 import { Hero } from "@/components/home/hero";
+import { MoreCard } from "@/components/home/more-card";
 import { MyPickupsCard } from "@/components/home/my-pickups-card";
 import { QuickNearbyCard } from "@/components/home/quick-nearby-card";
-import { RecentActivityCard } from "@/components/home/recent-activity-card";
-import { RoleTile } from "@/components/home/role-tiles";
+import { LocationPrompt } from "@/components/location-prompt";
 import { Card } from "@/components/ui/Card";
-import { ListRow } from "@/components/ui/ListRow";
-import { SectionHeader } from "@/components/ui/SectionHeader";
+import { LoadError } from "@/components/ui/LoadError";
 import { StatRow } from "@/components/ui/StatRow";
-import { useCommunity } from "@/hooks/useCommunity";
 import { useListings } from "@/hooks/useListings";
 import { useStrings } from "@/i18n";
-import { roleKey } from "@/lib/design-tokens";
 import { isLive } from "@/services/listings";
-import { useLocationStore } from "@/stores/location-store";
-import { selectUsername, useSessionStore } from "@/stores/session-store";
-import type { Role } from "@/types/food";
+import { selectNeedsLocation, useLocationStore } from "@/stores/location-store";
+import {
+	selectAccountType,
+	selectUsername,
+	useSessionStore,
+} from "@/stores/session-store";
 
-/** Signed-in home view. Wires listings, location and navigation into the presentational cards. */
+/**
+ * Signed-in home view, tailored to the user's account type:
+ * General accounts see their pickups and nearby meals; Host accounts see their shared meal and stats.
+ */
 export const Dashboard = () => {
 	const router = useRouter();
 	const t = useStrings();
-	const role = useSessionStore((s) => s.role);
-	const setRole = useSessionStore((s) => s.setRole);
+	const accountType = useSessionStore(selectAccountType);
+	const isHost = accountType === "host";
 	const username = useSessionStore(selectUsername);
 	const isLocating = useLocationStore((s) => s.isLoading);
-	const { posts: communityPosts } = useCommunity();
+	const needsLocation = useLocationStore(selectNeedsLocation);
 	const {
 		listings,
 		currentBroadcast,
 		myClaims,
 		stats,
-		recentActivity,
+		isLoadingNearby,
+		nearbyFailed,
+		broadcastFailed,
 		radiusKm,
 		pending,
 		refresh,
@@ -44,6 +49,7 @@ export const Dashboard = () => {
 		renewBroadcast,
 		togglePauseBroadcast,
 		cancelClaim,
+		expireBroadcastNow,
 	} = useListings();
 
 	useFocusEffect(
@@ -52,115 +58,99 @@ export const Dashboard = () => {
 		}, [refresh]),
 	);
 
-	const activeListings = useMemo(
-		() => listings.filter((item) => item.status === "active"),
-		[listings],
+	const otherActiveListings = useMemo(
+		() =>
+			listings.filter((item) => item.status === "active" && item.serverName !== username),
+		[listings, username],
 	);
-	const nearbyMealCount = activeListings.reduce(
-		(sum, item) => sum + item.remainingServings,
-		0,
-	);
+	const liveMeal = currentBroadcast && isLive(currentBroadcast) ? currentBroadcast : null;
+	const platesLeft = liveMeal?.remainingServings ?? 0;
+	const toCollect =
+		currentBroadcast?.claims.filter((claim) => claim.pickedUpAt === null).length ?? 0;
+	const heroLine = isHost
+		? liveMeal
+			? t.home.heroLine.sharing
+			: t.home.heroLine.serving
+		: otherActiveListings.length > 0
+			? t.home.heroLine.looking
+			: nearbyFailed || needsLocation || isLocating || isLoadingNearby
+				? t.home.heroLine.searching
+				: t.home.heroLine.quiet;
 
-	const openMap = (mode: Role, listingId?: string) =>
-		router.push({
+	const openExploreListing = (listingId: string) =>
+		router.navigate({
 			pathname: "/explore",
-			params: listingId ? { mode, listingId } : { mode },
+			params: { mode: "", listingId, nonce: String(Date.now()) },
 		});
 
 	const openBroadcastForm = (id?: string) =>
 		router.push({ pathname: "/broadcast", params: id ? { id } : {} });
-
-	const handleSelectRole = (selectedRole: Role) => {
-		setRole(selectedRole);
-		openMap(selectedRole);
-	};
 
 	return (
 		<View className="gap-3">
 			<Hero
 				lead={t.home.hello}
 				highlight={username ?? t.home.there}
-				line={t.home.heroLine[roleKey(role)]}
-				className="pt-2 pb-2"
+				line={heroLine}
+				className="pt-1 pb-1"
 			/>
 
-			<View className="gap-2">
-				<SectionHeader title={t.home.chooseMode} />
-				<View className="flex-row gap-3">
-					<RoleTile
-						role="looking"
-						currentRole={role}
-						onSelect={handleSelectRole}
-						className="flex-1"
-					/>
-					<RoleTile
-						role="serving"
-						currentRole={role}
-						onSelect={handleSelectRole}
-						className="flex-1"
-					/>
-				</View>
-			</View>
+			{isHost ? (
+				<>
+					<Card className="px-4 py-3.5">
+						<StatRow
+							stats={[
+								{ label: t.profile.mealsShared, value: t.num(stats.mealsShared) },
+								{ label: t.home.platesLeft, value: t.num(platesLeft) },
+								{ label: t.home.toCollect, value: t.num(toCollect) },
+							]}
+						/>
+					</Card>
 
-			{/* Sharing stats and your broadcast belong to serving mode only. */}
-			{role === "serving" ? (
-				<Card className="px-4 py-3.5">
-					<StatRow
-						stats={[
-							{ label: t.home.mealsNearby, value: t.num(nearbyMealCount) },
-							{
-								label: t.home.youreSharing,
-								value: t.num(
-									currentBroadcast && isLive(currentBroadcast)
-										? currentBroadcast.remainingServings
-										: 0,
-								),
-							},
-							{ label: t.home.claimed, value: t.num(stats.servingsClaimed) },
-						]}
-					/>
-				</Card>
-			) : null}
-
-			{myClaims.length > 0 && username ? (
-				<MyPickupsCard
-					claims={myClaims}
-					pending={pending}
-					onOpen={(item) => openMap("looking", item.id)}
-					onCancel={(item) => cancelClaim(item.id, username)}
-				/>
-			) : null}
-
-			{role === "serving" ? (
-				<ActiveBroadcastCard
-					broadcast={currentBroadcast}
-					pending={pending}
-					onTogglePause={(b) => togglePauseBroadcast(b.id, b.status !== "paused")}
-					onExtend={(b) => extendBroadcast(b.id)}
-					onEdit={(b) => openBroadcastForm(b.id)}
-					onRenew={(b) => renewBroadcast(b.id)}
-					onStart={() => openBroadcastForm()}
-				/>
+					{broadcastFailed ? (
+						<LoadError onRetry={refresh} />
+					) : (
+						<ActiveBroadcastCard
+							broadcast={currentBroadcast}
+							pending={pending}
+							onTogglePause={(b) => togglePauseBroadcast(b.id, b.status !== "paused")}
+							onExtend={(b) => extendBroadcast(b.id)}
+							onEdit={(b) => openBroadcastForm(b.id)}
+							onRenew={(b) => renewBroadcast(b.id)}
+							onEnd={(b) => expireBroadcastNow(b.id)}
+							onStart={() => openBroadcastForm()}
+						/>
+					)}
+				</>
 			) : (
-				<QuickNearbyCard
-					listings={activeListings.slice(0, 3)}
-					radiusKm={radiusKm}
-					isLocating={isLocating}
-					onRadiusChange={setRadiusKm}
-					onOpenListing={(item) => openMap("looking", item.id)}
-				/>
+				<>
+					{myClaims.length > 0 && username ? (
+						<MyPickupsCard
+							claims={myClaims}
+							pending={pending}
+							onOpen={(item) => openExploreListing(item.id)}
+							onCancel={(item) => cancelClaim(item.id)}
+						/>
+					) : null}
+
+					{needsLocation ? (
+						<LocationPrompt />
+					) : nearbyFailed ? (
+						<LoadError onRetry={refresh} />
+					) : (
+						<QuickNearbyCard
+							listings={otherActiveListings.slice(0, 3)}
+							radiusKm={radiusKm}
+							isLocating={isLocating}
+							isLoading={isLoadingNearby}
+							onRadiusChange={setRadiusKm}
+							onOpenListing={(item) => openExploreListing(item.id)}
+						/>
+					)}
+				</>
 			)}
 
-			<Card className="px-4 py-2">
-				<ListRow
-					icon="chatbubbles-outline"
-					title={t.community.homeCard.title}
-					subtitle={t.community.homeCard.subtitle(communityPosts.length)}
-					onPress={() => router.push("/community" as Href)}
-				/>
-			</Card>
-
-			<RecentActivityCard entries={recentActivity} />
+			<MoreCard />
 		</View>
 	);
 };

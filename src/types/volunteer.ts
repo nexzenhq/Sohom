@@ -1,3 +1,9 @@
+export interface VolunteerContact {
+	username: string;
+	fullName: string;
+	phone: string;
+}
+
 /** One time slot of a volunteer event. */
 export interface VolunteerShift {
 	id: string;
@@ -5,6 +11,8 @@ export interface VolunteerShift {
 	endsAt: number;
 	slots: number;
 	volunteers: string[];
+	/** How to reach each volunteer. The server sends this to the organizer only. */
+	contacts?: VolunteerContact[];
 }
 
 /** A food drive or big event (e.g. a wedding's leftovers) that needs helpers in shifts. */

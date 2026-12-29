@@ -6,7 +6,7 @@
 		"orientation": "portrait",
 		"icon": "./assets/images/icon.png",
 		"scheme": "foodservice",
-		"userInterfaceStyle": "dark",
+		"userInterfaceStyle": "automatic",
 		"ios": {
 			"icon": "./assets/images/icon.png"
 		},
@@ -16,7 +16,11 @@
 				"foregroundImage": "./assets/images/android-icon-foreground.png",
 				"backgroundImage": "./assets/images/android-icon-background.png"
 			},
-			"permissions": ["ACCESS_COARSE_LOCATION", "ACCESS_FINE_LOCATION"],
+			"permissions": [
+				"ACCESS_COARSE_LOCATION",
+				"ACCESS_FINE_LOCATION",
+				"POST_NOTIFICATIONS"
+			],
 			"predictiveBackGestureEnabled": false
 		},
 		"web": {
@@ -41,7 +45,7 @@
 			[
 				"expo-splash-screen",
 				{
-					"backgroundColor": "#090e0c",
+					"backgroundColor": "#051F20",
 					"image": "./assets/images/splash-icon.png",
 					"imageWidth": 96
 				}

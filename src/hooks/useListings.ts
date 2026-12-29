@@ -3,10 +3,12 @@ import {
 	useMutation,
 	useQuery,
 	useQueryClient,
+	skipToken,
 } from "@tanstack/react-query";
 import { useCallback } from "react";
 
 import { useStrings } from "@/i18n";
+import { ApiError } from "@/services/api";
 import {
 	type BroadcastDetails,
 	type CreateBroadcastInput,
@@ -17,7 +19,7 @@ import { useLocationStore } from "@/stores/location-store";
 import { useNoticeStore } from "@/stores/notice-store";
 import { useRadiusStore } from "@/stores/radius-store";
 import { selectUsername, useSessionStore } from "@/stores/session-store";
-import type { ActivityEntry, FoodListing, GeoPoint, UserStats } from "@/types/food";
+import type { FoodListing, GeoPoint, UserStats } from "@/types/food";
 
 export { RADIUS_OPTIONS_KM } from "@/stores/radius-store";
 
@@ -28,7 +30,6 @@ const EMPTY_STATS: UserStats = {
 	activeBroadcasts: 0,
 };
 const EMPTY_LISTINGS: FoodListing[] = [];
-const EMPTY_ACTIVITY: ActivityEntry[] = [];
 
 /**
  * Rounds to 3 decimals (~110 m) so the nearby query key only changes when the
@@ -63,11 +64,10 @@ const listingKeys = {
 		[...listingKeys.all, "currentBroadcast", username] as const,
 	stats: (username: string | null) => [...listingKeys.all, "stats", username] as const,
 	claims: (username: string | null) => [...listingKeys.all, "claims", username] as const,
-	activity: () => [...listingKeys.all, "activity"] as const,
 };
 
 /**
- * Nearby listings, the user's broadcast, stats, activity and listing actions.
+ * Nearby listings, the user's broadcast, stats and listing actions.
  * Backed by one shared TanStack Query cache, so every screen sees the same data.
  *
  * Actions are fire-and-forget (`mutate`): each reports its own result as a notice.
@@ -87,8 +87,7 @@ export const useListings = () => {
 
 	const nearbyQuery = useQuery({
 		queryKey: listingKeys.nearby(origin, radiusKm),
-		queryFn: () =>
-			origin ? listingsRepository.listNearby(origin, radiusKm, username) : [],
+		queryFn: () => (origin ? listingsRepository.listNearby(origin, radiusKm) : []),
 		enabled: origin !== null,
 		placeholderData: keepPreviousData,
 		refetchInterval: (query) => untilNextExpiry(query.state.data ?? EMPTY_LISTINGS),
@@ -96,8 +95,7 @@ export const useListings = () => {
 
 	const currentBroadcastQuery = useQuery({
 		queryKey: listingKeys.currentBroadcast(username),
-		queryFn: () =>
-			username ? listingsRepository.getCurrentBroadcastForUser(username) : null,
+		queryFn: listingsRepository.getCurrentBroadcast,
 		enabled: username !== null,
 		refetchInterval: (query) =>
 			query.state.data ? untilNextExpiry([query.state.data]) : false,
@@ -105,21 +103,14 @@ export const useListings = () => {
 
 	const statsQuery = useQuery({
 		queryKey: listingKeys.stats(username),
-		queryFn: () =>
-			username ? listingsRepository.getStatsForUser(username) : EMPTY_STATS,
+		queryFn: listingsRepository.getStats,
 		enabled: username !== null,
 	});
 
 	const claimsQuery = useQuery({
 		queryKey: listingKeys.claims(username),
-		queryFn: () => (username ? listingsRepository.getClaimsForUser(username) : []),
-		enabled: username !== null,
+		queryFn: username ? () => listingsRepository.getMyClaims(username) : skipToken,
 		refetchInterval: (query) => untilNextExpiry(query.state.data ?? EMPTY_LISTINGS),
-	});
-
-	const activityQuery = useQuery({
-		queryKey: listingKeys.activity(),
-		queryFn: () => listingsRepository.getRecentActivity(4),
 	});
 
 	const refresh = useCallback(
@@ -135,7 +126,13 @@ export const useListings = () => {
 		},
 		onError: (error: Error) => {
 			if (__DEV__) console.warn("[listings] action failed", error);
-			showNotice("error", t.notice.actionFailed);
+			const limit = error instanceof ApiError ? error.code : "";
+			showNotice(
+				"error",
+				limit in t.notice.limits
+					? t.notice.limits[limit as keyof typeof t.notice.limits]
+					: t.notice.actionFailed,
+			);
 		},
 	};
 
@@ -186,8 +183,7 @@ export const useListings = () => {
 
 	const claimMutation = useMutation({
 		...actionDefaults,
-		mutationFn: ({ id, claimerName }: { id: string; claimerName: string }) =>
-			listingsRepository.claimListing(id, claimerName),
+		mutationFn: listingsRepository.claimListing,
 		onSuccess: (updated) => {
 			if (updated) showNotice("success", t.notice.claimed(updated.remainingServings));
 			else showNotice("warning", t.notice.unavailable);
@@ -196,8 +192,7 @@ export const useListings = () => {
 
 	const unclaimMutation = useMutation({
 		...actionDefaults,
-		mutationFn: ({ id, claimerName }: { id: string; claimerName: string }) =>
-			listingsRepository.cancelClaim(id, claimerName),
+		mutationFn: listingsRepository.cancelClaim,
 		onSuccess: (updated) => {
 			if (updated) showNotice("info", t.notice.claimCancelled);
 			else showNotice("warning", t.notice.unavailable);
@@ -206,15 +201,8 @@ export const useListings = () => {
 
 	const pickupMutation = useMutation({
 		...actionDefaults,
-		mutationFn: ({
-			id,
-			serverName,
-			pins,
-		}: {
-			id: string;
-			serverName: string;
-			pins: string[];
-		}) => listingsRepository.confirmPickup(id, serverName, pins),
+		mutationFn: ({ id, pins }: { id: string; pins: string[] }) =>
+			listingsRepository.confirmPickup(id, pins),
 		onSuccess: (updated, { pins }) => {
 			if (!updated) {
 				showNotice("warning", t.notice.pinNoMatch);
@@ -225,12 +213,6 @@ export const useListings = () => {
 			).length;
 			showNotice("success", t.notice.pickupConfirmed(confirmed));
 		},
-	});
-
-	const resetMutation = useMutation({
-		...actionDefaults,
-		mutationFn: () => listingsRepository.resetDemoListings(coords, username),
-		onSuccess: () => showNotice("info", t.notice.demoReset),
 	});
 
 	const expireMutation = useMutation({
@@ -247,7 +229,11 @@ export const useListings = () => {
 		/** Live listings this user claimed from, soonest pickup first. */
 		myClaims: claimsQuery.data ?? EMPTY_LISTINGS,
 		stats: statsQuery.data ?? EMPTY_STATS,
-		recentActivity: activityQuery.data ?? EMPTY_ACTIVITY,
+		/** First load of nearby meals, before there is anything to show. */
+		isLoadingNearby: nearbyQuery.isLoading,
+		/** The server never answered, so an empty list says nothing about real meals. */
+		nearbyFailed: nearbyQuery.isLoadingError,
+		broadcastFailed: currentBroadcastQuery.isLoadingError,
 		radiusKm,
 		refresh,
 		setRadiusKm,
@@ -260,7 +246,6 @@ export const useListings = () => {
 			claim: claimMutation.isPending,
 			unclaim: unclaimMutation.isPending,
 			pickup: pickupMutation.isPending,
-			reset: resetMutation.isPending,
 			expire: expireMutation.isPending,
 		},
 		createBroadcast: createMutation.mutate,
@@ -270,19 +255,14 @@ export const useListings = () => {
 		renewBroadcast: (id: string) => renewMutation.mutate(id),
 		togglePauseBroadcast: (id: string, paused: boolean) =>
 			pauseMutation.mutate({ id, paused }),
-		claimListing: (id: string, claimerName: string) =>
-			claimMutation.mutate({ id, claimerName }),
-		cancelClaim: (id: string, claimerName: string) =>
-			unclaimMutation.mutate({ id, claimerName }),
+		claimListing: (id: string) => claimMutation.mutate(id),
+		cancelClaim: (id: string) => unclaimMutation.mutate(id),
 		/** Server only: confirms handoffs by PIN. `onConfirmed` runs only when a PIN matched. */
-		confirmPickup: (id: string, pins: string[], onConfirmed?: () => void) => {
-			if (!username) return;
+		confirmPickup: (id: string, pins: string[], onConfirmed?: () => void) =>
 			pickupMutation.mutate(
-				{ id, serverName: username, pins },
+				{ id, pins },
 				{ onSuccess: (updated) => (updated ? onConfirmed?.() : undefined) },
-			);
-		},
-		resetDemoListings: () => resetMutation.mutate(),
+			),
 		expireBroadcastNow: (id: string) => expireMutation.mutate(id),
 	};
 };

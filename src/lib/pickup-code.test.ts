@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { decodePickupQr, encodePickupQr, newPin } from "./pickup-code";
+import { decodePickupQr, encodePickupQr } from "./pickup-code";
 
 describe("pickup QR", () => {
 	test("round-trips a listing id and its PINs", () => {
@@ -15,9 +15,4 @@ describe("pickup QR", () => {
 		expect(decodePickupQr("https://example.com")).toBeNull();
 		expect(decodePickupQr("sohom:pickup:broadcast-1:abc")).toBeNull();
 	});
-});
-
-test("newPin never repeats a PIN already on the listing", () => {
-	const taken = Array.from({ length: 9_999 }, (_, i) => String(i).padStart(4, "0"));
-	expect(newPin(taken)).toBe("9999");
 });

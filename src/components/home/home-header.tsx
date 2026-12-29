@@ -1,10 +1,12 @@
 import { type Href, useRouter } from "expo-router";
-import { Pressable, View } from "react-native";
+import { View } from "react-native";
 
 import { AppText } from "@/components/ui/AppText";
 import { Avatar } from "@/components/ui/Avatar";
+import { BrandMark } from "@/components/ui/BrandMark";
 import { IconButton } from "@/components/ui/IconButton";
-import { Image } from "@/components/ui/styled";
+import { PressableScale } from "@/components/ui/PressableScale";
+import { Icon } from "@/components/ui/styled";
 import { useStrings } from "@/i18n";
 
 interface HomeHeaderProps {
@@ -12,41 +14,38 @@ interface HomeHeaderProps {
 	avatarUri: string | null;
 }
 
-/** Brand mark on the left; profile avatar (signed in) and menu on the right. */
+/** Brand mark on the left; unified profile + menu trigger on the right. */
 export const HomeHeader = ({ isAuthenticated, avatarUri }: HomeHeaderProps) => {
 	const router = useRouter();
 	const t = useStrings();
 
+	const openMenu = () => router.push("/menu" as Href);
+
 	return (
 		<View className="min-h-11 flex-row items-center justify-between">
-			<View className="flex-row items-center gap-2">
-				{/* Same file as the splash, so the logo costs no extra bundle size. */}
-				<Image
-					className="size-8"
-					source={require("@/assets/images/splash-icon.png")}
-					accessible={false}
-				/>
-				<AppText variant="headline">Sohom</AppText>
+			<View className="flex-row items-center gap-2.5">
+				<BrandMark />
+				<AppText variant="headline">{t.common.brand}</AppText>
 			</View>
-			<View className="flex-row items-center gap-2">
-				{isAuthenticated ? (
-					<Pressable
-						accessibilityRole="button"
-						accessibilityLabel={t.welcome.openProfile}
-						onPress={() => router.push("/profile")}
-						hitSlop={6}
-						className="active:opacity-70"
-					>
-						<Avatar uri={avatarUri} />
-					</Pressable>
-				) : null}
+
+			{isAuthenticated ? (
+				<PressableScale
+					accessibilityRole="button"
+					accessibilityLabel={t.menu.open}
+					onPress={openMenu}
+					className="h-11 flex-row items-center gap-2 rounded-[22px] border border-border bg-card pr-3 pl-1.5 active:opacity-75"
+				>
+					<Avatar uri={avatarUri} size="xs" />
+					<Icon name="menu" size={18} colorClassName="accent-foreground" />
+				</PressableScale>
+			) : (
 				<IconButton
 					icon="menu"
 					accessibilityLabel={t.menu.open}
 					variant="card"
-					onPress={() => router.push("/menu" as Href)}
+					onPress={openMenu}
 				/>
-			</View>
+			)}
 		</View>
 	);
 };

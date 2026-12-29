@@ -1,36 +1,33 @@
-import AsyncStorage from "@react-native-async-storage/async-storage";
 import { create } from "zustand";
-import { createJSONStorage, persist } from "zustand/middleware";
+import { persist } from "zustand/middleware";
+
+import { persistStorage } from "@/lib/persist-storage";
+import { normalizePhone } from "@/lib/phone";
+import { queryClient } from "@/lib/query-client";
 
 import {
 	ApiError,
 	apiRequest,
 	getAuthToken,
-	isRemoteApiEnabled,
 	resolveAssetUrl,
 	setAuthToken,
 	uploadAvatarFile,
 } from "@/services/api";
-import { storage } from "@/services/storage";
-import { usePreferencesStore } from "@/stores/preferences-store";
-import type { AuthError, AuthSession, FoodRole } from "@/types/food";
-
-/**
- * Demo admin login, read from `.env` (see `.env.example`). Dev builds only.
- * EXPO_PUBLIC_ values are inlined into the JS bundle as plain text, so the
- * `__DEV__` gate is what keeps them out: production builds minify this branch away.
- * Admin login is also disabled when either value is unset.
- */
-const ADMIN_USERNAME = __DEV__
-	? process.env.EXPO_PUBLIC_ADMIN_USERNAME?.trim().toLowerCase() || null
-	: null;
-const ADMIN_PASSWORD = __DEV__ ? process.env.EXPO_PUBLIC_ADMIN_PASSWORD || null : null;
+import { clearSavedClaims } from "@/services/listings";
+import {
+	accountRole,
+	type AccountType,
+	type AuthError,
+	type AuthSession,
+	type FoodRole,
+} from "@/types/food";
 
 export interface RegisterInput {
 	username: string;
 	password: string;
 	email?: string;
 	phone?: string;
+	accountType?: AccountType;
 }
 
 export interface UpdateContactInput {
@@ -42,10 +39,14 @@ interface RemoteAuthUser {
 	username: string;
 	email: string | null;
 	phone: string | null;
+	accountType?: string | null;
 	createdAt: number;
 	avatarUrl: string | null;
 	isAdmin?: boolean;
 }
+
+const normalizeAccountType = (raw?: string | null): AccountType =>
+	raw === "host" ? "host" : "general";
 
 type AuthResult = { ok: true } | { ok: false; error: AuthError };
 
@@ -58,12 +59,15 @@ interface SessionState {
 	avatars: Record<string, string>;
 	/** Admin-only switch from the side menu to show console and inline moderation tools. */
 	adminModeEnabled: boolean;
+	/** True right after creating an account, until the 2-step setup screens finish. */
+	needsSetup: boolean;
 	login: (identifier: string, password: string) => Promise<AuthResult>;
 	register: (input: RegisterInput) => Promise<AuthResult>;
 	updateContact: (input: UpdateContactInput) => Promise<AuthResult>;
+	updateAccountType: (accountType: AccountType) => Promise<boolean>;
 	logout: () => void;
-	setRole: (role: FoodRole) => void;
 	setAdminModeEnabled: (enabled: boolean) => void;
+	completeSetup: () => void;
 	setAvatarUri: (uri: string | null) => void;
 	uploadAvatar: (localUri: string) => Promise<boolean>;
 	removeAvatar: () => Promise<boolean>;
@@ -81,10 +85,13 @@ const KNOWN_AUTH_ERRORS = new Set<AuthError>([
 	"invalidPhone",
 	"emailTaken",
 	"phoneTaken",
+	"tooManyAttempts",
 	"networkError",
 ]);
 
 const toAuthError = (error: unknown): AuthError => {
+	// The server's request limiter answers in plain text, so it has no error code.
+	if (error instanceof ApiError && error.status === 429) return "tooManyAttempts";
 	if (error instanceof ApiError && KNOWN_AUTH_ERRORS.has(error.code as AuthError)) {
 		return error.code as AuthError;
 	}
@@ -106,37 +113,9 @@ const normalizeEmailLocal = (
 	return { ok: true, value: s };
 };
 
-const normalizePhoneLocal = (
-	raw?: string,
-): { ok: true; value: string | null } | { ok: false } => {
-	const s = raw?.trim() ?? "";
-	if (!s) return { ok: true, value: null };
-	if (/[^0-9+\s\-().]/.test(s)) return { ok: false };
-	const digits = s.replace(/\D/g, "");
-	if (digits.length < 8 || digits.length > 15) return { ok: false };
-	const hasPlus = s.startsWith("+");
-	if (!hasPlus && digits.length === 11 && digits.startsWith("01")) {
-		return { ok: true, value: `+880${digits.slice(1)}` };
-	}
-	return { ok: true, value: `+${digits}` };
-};
-
-const isKnownLocalUser = async (username: string) => {
-	const normalized = username.toLowerCase();
-	if (normalized === ADMIN_USERNAME) return true;
-	const accounts = await storage.getAccounts();
-	return accounts.some((acc) => acc.username.toLowerCase() === normalized);
-};
-
-const waitForPreferences = () =>
-	new Promise<void>((resolve) => {
-		if (usePreferencesStore.persist.hasHydrated()) return resolve();
-		usePreferencesStore.persist.onFinishHydration(() => resolve());
-	});
-
 /**
- * Signed-in user, current role and avatars. Persisted to AsyncStorage.
- * Uses the Raspberry Pi Rust API when `EXPO_PUBLIC_API_URL` is set, else local mock storage.
+ * Signed-in user, account type (General or Host), and avatars. Persisted to AsyncStorage.
+ * Accounts live on the Sohom server; this keeps the signed-in copy.
  */
 export const useSessionStore = create<SessionState>()(
 	persist(
@@ -147,22 +126,24 @@ export const useSessionStore = create<SessionState>()(
 				phone?: string | null,
 				avatarUrl?: string | null,
 				isAdmin?: boolean,
+				accountType?: string | null,
 			) => {
 				const avatars = { ...get().avatars };
 				const resolved = resolveAssetUrl(avatarUrl);
 				if (resolved) avatars[username.toLowerCase()] = resolved;
+				const resolvedType = normalizeAccountType(accountType);
 				set({
 					session: {
 						username,
 						email: email ?? null,
 						phone: phone ?? null,
+						accountType: resolvedType,
 						isAdmin: Boolean(isAdmin),
 						signedInAt: Date.now(),
 					},
+					role: accountRole(resolvedType),
 					avatars,
 				});
-				const { defaultRole } = usePreferencesStore.getState();
-				if (defaultRole) set({ role: defaultRole });
 			};
 
 			return {
@@ -171,6 +152,7 @@ export const useSessionStore = create<SessionState>()(
 				role: null,
 				avatars: {},
 				adminModeEnabled: false,
+				needsSetup: false,
 
 				login: async (rawIdentifier, rawPassword) => {
 					const identifier = rawIdentifier.trim();
@@ -179,54 +161,28 @@ export const useSessionStore = create<SessionState>()(
 						return { ok: false, error: "missingFields" };
 					}
 
-					if (isRemoteApiEnabled) {
-						try {
-							const res = await apiRequest<{ token: string; user: RemoteAuthUser }>(
-								"/v1/auth/login",
-								{
-									method: "POST",
-									auth: false,
-									body: { identifier, password },
-								},
-							);
-							await setAuthToken(res.token);
-							applySignIn(
-								res.user.username,
-								res.user.email,
-								res.user.phone,
-								res.user.avatarUrl,
-								res.user.isAdmin,
-							);
-							return { ok: true };
-						} catch (error) {
-							return { ok: false, error: toAuthError(error) };
-						}
-					}
-
-					const normalized = identifier.toLowerCase();
-					const isAdmin =
-						ADMIN_USERNAME !== null &&
-						normalized === ADMIN_USERNAME &&
-						password === ADMIN_PASSWORD;
-					if (isAdmin) {
-						applySignIn(ADMIN_USERNAME);
+					try {
+						const res = await apiRequest<{ token: string; user: RemoteAuthUser }>(
+							"/v1/auth/login",
+							{
+								method: "POST",
+								auth: false,
+								body: { identifier, password },
+							},
+						);
+						await setAuthToken(res.token);
+						applySignIn(
+							res.user.username,
+							res.user.email,
+							res.user.phone,
+							res.user.avatarUrl,
+							res.user.isAdmin,
+							res.user.accountType,
+						);
 						return { ok: true };
+					} catch (error) {
+						return { ok: false, error: toAuthError(error) };
 					}
-
-					const phoneGuess = normalizePhoneLocal(identifier);
-					const accounts = await storage.getAccounts();
-					const matched = accounts.find((acc) => {
-						if (acc.password !== password) return false;
-						if (acc.username.toLowerCase() === normalized) return true;
-						if (acc.email?.toLowerCase() === normalized) return true;
-						if (phoneGuess.ok && phoneGuess.value && acc.phone === phoneGuess.value) {
-							return true;
-						}
-						return false;
-					});
-					if (!matched) return { ok: false, error: "invalidCredentials" };
-					applySignIn(matched.username, matched.email, matched.phone);
-					return { ok: true };
 				},
 
 				register: async (input) => {
@@ -238,78 +194,49 @@ export const useSessionStore = create<SessionState>()(
 					if (username.length < 3) {
 						return { ok: false, error: "usernameTooShort" };
 					}
-					if (password.length < 4) {
+					if (password.length < 8) {
 						return { ok: false, error: "passwordTooShort" };
 					}
 
 					const emailCheck = normalizeEmailLocal(input.email);
 					if (!emailCheck.ok) return { ok: false, error: "invalidEmail" };
-					const phoneCheck = normalizePhoneLocal(input.phone);
+					const phoneCheck = normalizePhone(input.phone);
 					if (!phoneCheck.ok) return { ok: false, error: "invalidPhone" };
 					if (!emailCheck.value && !phoneCheck.value) {
 						return { ok: false, error: "contactRequired" };
 					}
 
-					if (isRemoteApiEnabled) {
-						try {
-							const res = await apiRequest<{ token: string; user: RemoteAuthUser }>(
-								"/v1/auth/register",
-								{
-									method: "POST",
-									auth: false,
-									body: {
-										username,
-										password,
-										email: emailCheck.value,
-										phone: phoneCheck.value,
-									},
+					const accountType = normalizeAccountType(input.accountType);
+
+					try {
+						const res = await apiRequest<{ token: string; user: RemoteAuthUser }>(
+							"/v1/auth/register",
+							{
+								method: "POST",
+								auth: false,
+								body: {
+									username,
+									password,
+									email: emailCheck.value,
+									phone: phoneCheck.value,
+									accountType,
 								},
-							);
-							await setAuthToken(res.token);
-							applySignIn(
-								res.user.username,
-								res.user.email,
-								res.user.phone,
-								res.user.avatarUrl,
-								res.user.isAdmin,
-							);
-							return { ok: true };
-						} catch (error) {
-							return { ok: false, error: toAuthError(error) };
-						}
+							},
+						);
+						await setAuthToken(res.token);
+						set({ needsSetup: true });
+						applySignIn(
+							res.user.username,
+							res.user.email,
+							res.user.phone,
+							res.user.avatarUrl,
+							res.user.isAdmin,
+							res.user.accountType ?? accountType,
+						);
+						return { ok: true };
+					} catch (error) {
+						return { ok: false, error: toAuthError(error) };
 					}
-
-					const normalized = username.toLowerCase();
-					if (normalized === ADMIN_USERNAME) {
-						return { ok: false, error: "usernameReserved" };
-					}
-
-					const accounts = await storage.getAccounts();
-					if (accounts.some((acc) => acc.username.toLowerCase() === normalized)) {
-						return { ok: false, error: "usernameTaken" };
-					}
-					if (
-						emailCheck.value &&
-						accounts.some((acc) => acc.email?.toLowerCase() === emailCheck.value)
-					) {
-						return { ok: false, error: "emailTaken" };
-					}
-					if (
-						phoneCheck.value &&
-						accounts.some((acc) => acc.phone === phoneCheck.value)
-					) {
-						return { ok: false, error: "phoneTaken" };
-					}
-
-					await storage.saveAccount({
-						username,
-						email: emailCheck.value,
-						phone: phoneCheck.value,
-						password,
-						createdAt: Date.now(),
-					});
-					applySignIn(username, emailCheck.value, phoneCheck.value);
-					return { ok: true };
 				},
 
 				updateContact: async (input) => {
@@ -318,70 +245,71 @@ export const useSessionStore = create<SessionState>()(
 
 					const emailCheck = normalizeEmailLocal(input.email);
 					if (!emailCheck.ok) return { ok: false, error: "invalidEmail" };
-					const phoneCheck = normalizePhoneLocal(input.phone);
+					const phoneCheck = normalizePhone(input.phone);
 					if (!phoneCheck.ok) return { ok: false, error: "invalidPhone" };
 					if (!emailCheck.value && !phoneCheck.value) {
 						return { ok: false, error: "contactRequired" };
 					}
 
-					if (isRemoteApiEnabled) {
-						try {
-							const res = await apiRequest<{ user: RemoteAuthUser }>("/v1/auth/profile", {
-								method: "PATCH",
-								body: {
-									email: emailCheck.value ?? "",
-									phone: phoneCheck.value ?? "",
-								},
-							});
-							set({
-								session: {
-									...session,
-									email: res.user.email,
-									phone: res.user.phone,
-									isAdmin: Boolean(res.user.isAdmin),
-								},
-							});
-							return { ok: true };
-						} catch (error) {
-							return { ok: false, error: toAuthError(error) };
-						}
-					}
-
-					const accounts = await storage.getAccounts();
-					const current = accounts.find(
-						(a) => a.username.toLowerCase() === session.username.toLowerCase(),
-					);
-					if (current) {
-						await storage.saveAccount({
-							...current,
-							email: emailCheck.value,
-							phone: phoneCheck.value,
+					try {
+						const res = await apiRequest<{ user: RemoteAuthUser }>("/v1/auth/profile", {
+							method: "PATCH",
+							body: {
+								email: emailCheck.value ?? "",
+								phone: phoneCheck.value ?? "",
+							},
 						});
+						set({
+							session: {
+								...session,
+								email: res.user.email,
+								phone: res.user.phone,
+								isAdmin: Boolean(res.user.isAdmin),
+							},
+						});
+						return { ok: true };
+					} catch (error) {
+						return { ok: false, error: toAuthError(error) };
 					}
-					set({
-						session: {
-							...session,
-							email: emailCheck.value,
-							phone: phoneCheck.value,
-						},
-					});
-					return { ok: true };
+				},
+
+				updateAccountType: async (accountType) => {
+					const session = get().session;
+					if (!session) return false;
+					try {
+						const res = await apiRequest<{ user: RemoteAuthUser }>("/v1/auth/profile", {
+							method: "PATCH",
+							body: { accountType },
+						});
+						const resolvedType = normalizeAccountType(
+							res.user.accountType ?? accountType,
+						);
+						set({
+							session: { ...session, accountType: resolvedType },
+							role: accountRole(resolvedType),
+						});
+						return true;
+					} catch {
+						return false;
+					}
 				},
 
 				logout: () => {
-					if (isRemoteApiEnabled) {
-						void apiRequest("/v1/auth/logout", { method: "POST" }).catch(() => undefined);
-						void setAuthToken(null);
-					}
-					set({ session: null, role: null, adminModeEnabled: false });
+					const username = get().session?.username;
+					if (username) void clearSavedClaims(username);
+					void apiRequest("/v1/auth/logout", { method: "POST" }).catch(() => undefined);
+					void setAuthToken(null);
+					set({ session: null, role: null, adminModeEnabled: false, needsSetup: false });
+					// Cached meals carry this account's pickups and exact spots.
+					void queryClient.resetQueries();
 				},
-
-				setRole: (role) => set({ role }),
 
 				setAdminModeEnabled: (enabled) =>
 					set((state) => ({
 						adminModeEnabled: state.session?.isAdmin === true ? enabled : false,
 					})),
+
+				completeSetup: () => set({ needsSetup: false }),
 
 				setAvatarUri: (uri) => {
 					const username = get().session?.username.toLowerCase();
@@ -393,10 +321,6 @@ export const useSessionStore = create<SessionState>()(
 				},
 
 				uploadAvatar: async (localUri) => {
-					if (!isRemoteApiEnabled) {
-						get().setAvatarUri(localUri);
-						return true;
-					}
 					try {
 						const remoteUrl = await uploadAvatarFile(localUri);
 						get().setAvatarUri(remoteUrl);
@@ -407,10 +331,6 @@ export const useSessionStore = create<SessionState>()(
 				},
 
 				removeAvatar: async () => {
-					if (!isRemoteApiEnabled) {
-						get().setAvatarUri(null);
-						return true;
-					}
 					try {
 						await apiRequest("/v1/avatars", { method: "DELETE" });
 						get().setAvatarUri(null);
@@ -423,56 +343,62 @@ export const useSessionStore = create<SessionState>()(
 		},
 		{
 			name: "@food_service/session_store",
-			storage: createJSONStorage(() => AsyncStorage),
+			storage: persistStorage,
 			partialize: ({ session, role, avatars }) => ({ session, role, avatars }),
 			onRehydrateStorage: () => async (state) => {
-				const session = state?.session;
-				if (session && isRemoteApiEnabled) {
-					const token = await getAuthToken();
-					if (!token) {
-						useSessionStore.setState({ session: null, role: null });
-					} else {
-						try {
-							const res = await apiRequest<{ user: RemoteAuthUser }>("/v1/auth/me");
-							const avatars = { ...useSessionStore.getState().avatars };
-							const resolved = resolveAssetUrl(res.user.avatarUrl);
-							const key = res.user.username.toLowerCase();
-							if (resolved) avatars[key] = resolved;
-							else delete avatars[key];
-							useSessionStore.setState({
-								session: {
-									username: res.user.username,
-									email: res.user.email,
-									phone: res.user.phone,
-									isAdmin: Boolean(res.user.isAdmin),
-									signedInAt: session.signedInAt,
-								},
-								avatars,
-							});
-						} catch (error) {
-							// Only clear session when the server explicitly rejects the token.
-							if (error instanceof ApiError && error.status === 401) {
-								await setAuthToken(null);
-								useSessionStore.setState({ session: null, role: null });
-							}
-						}
-					}
-				} else if (session && !(await isKnownLocalUser(session.username))) {
-					useSessionStore.setState({ session: null, role: null });
+				const saved = state?.session;
+				if (!saved) {
+					useSessionStore.setState({ hasHydrated: true });
+					return;
 				}
+				if (!(await getAuthToken())) {
+					useSessionStore.setState({ session: null, role: null, hasHydrated: true });
+					return;
+				}
+				// Show the saved session right away; checking it can take a while on slow networks.
+				useSessionStore.setState({
+					role: accountRole(normalizeAccountType(saved.accountType)),
+					hasHydrated: true,
+				});
 
-				const latest = useSessionStore.getState();
-				if (latest.session && latest.role === null) {
-					await waitForPreferences();
-					useSessionStore.setState({ role: usePreferencesStore.getState().defaultRole });
+				const isStillSaved = () => useSessionStore.getState().session === saved;
+				try {
+					const { user } = await apiRequest<{ user: RemoteAuthUser }>("/v1/auth/me");
+					if (!isStillSaved()) return;
+					const avatars = { ...useSessionStore.getState().avatars };
+					const avatarUrl = resolveAssetUrl(user.avatarUrl);
+					const key = user.username.toLowerCase();
+					if (avatarUrl) avatars[key] = avatarUrl;
+					else delete avatars[key];
+					const accountType = normalizeAccountType(user.accountType ?? saved.accountType);
+					useSessionStore.setState({
+						session: {
+							username: user.username,
+							email: user.email,
+							phone: user.phone,
+							accountType,
+							isAdmin: Boolean(user.isAdmin),
+							signedInAt: saved.signedInAt,
+						},
+						role: accountRole(accountType),
+						avatars,
+					});
+				} catch (error) {
+					// Only sign out when the server explicitly rejects the token.
+					if (error instanceof ApiError && error.status === 401 && isStillSaved()) {
+						await setAuthToken(null);
+						useSessionStore.setState({ session: null, role: null });
+					}
 				}
-				useSessionStore.setState({ hasHydrated: true });
 			},
 		},
 	),
 );
 
 export const selectUsername = (state: SessionState) => state.session?.username ?? null;
+
+export const selectAccountType = (state: SessionState): AccountType =>
+	state.session?.accountType === "host" ? "host" : "general";
 
 export const selectIsAdmin = (state: SessionState) => state.session?.isAdmin === true;
 

@@ -14,7 +14,7 @@ use sqlx::FromRow;
 use uuid::Uuid;
 
 use crate::{
-    auth::{generate_token, hash_password, verify_password, AuthUser, SESSION_TTL_MS},
+    auth::{generate_token, hash_password, hash_token, verify_password, AuthUser, MIN_PASSWORD_CHARS, SESSION_TTL_MS},
     error::AppError,
     models::{now_ms, AuthUserDto},
     AppState,
@@ -29,6 +29,7 @@ pub struct RegisterRequest {
     pub password: String,
     pub email: Option<String>,
     pub phone: Option<String>,
+    pub account_type: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -44,6 +45,7 @@ pub struct LoginRequest {
 pub struct UpdateProfileRequest {
     pub email: Option<String>,
     pub phone: Option<String>,
+    pub account_type: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -71,6 +73,7 @@ struct UserRow {
     username: String,
     email: Option<String>,
     phone: Option<String>,
+    account_type: String,
     role: String,
     is_disabled: i64,
     password_hash: String,
@@ -87,11 +90,19 @@ pub fn avatar_url_for(state: &AppState, file: Option<&str>) -> Option<String> {
     }
 }
 
+fn normalize_account_type(raw: Option<&str>) -> String {
+    match raw.map(str::trim) {
+        Some("host") => "host".to_string(),
+        _ => "general".to_string(),
+    }
+}
+
 fn to_user_dto(
     state: &AppState,
     username: String,
     email: Option<String>,
     phone: Option<String>,
+    account_type: String,
     created_at: i64,
     avatar_file: Option<&str>,
     is_admin: bool,
@@ -100,6 +111,7 @@ fn to_user_dto(
         username,
         email,
         phone,
+        account_type,
         created_at,
         avatar_url: avatar_url_for(state, avatar_file),
         is_admin,
@@ -182,10 +194,10 @@ pub async fn register(
             "Username must be 3 to 32 characters",
         ));
     }
-    if password.chars().count() < 4 {
+    if password.chars().count() < MIN_PASSWORD_CHARS {
         return Err(AppError::bad_request(
             "passwordTooShort",
-            "Password must be at least 4 characters",
+            format!("Password must be at least {MIN_PASSWORD_CHARS} characters"),
         ));
     }
 
@@ -237,14 +249,15 @@ pub async fn register(
     }
 
     let password_hash = hash_password(password).await?;
+    let account_type = normalize_account_type(req.account_type.as_deref());
     let user_id = Uuid::new_v4().to_string();
     let now = now_ms();
     let (raw_token, token_hash) = generate_token();
 
     let mut tx = state.db.begin().await?;
     sqlx::query(
-        "INSERT INTO users (id, username, username_lower, email, email_lower, phone, phone_normalized, password_hash, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        "INSERT INTO users (id, username, username_lower, email, email_lower, phone, phone_normalized, account_type, password_hash, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
     )
     .bind(&user_id)
     .bind(&username)
@@ -253,6 +266,7 @@ pub async fn register(
     .bind(&email_lower)
     .bind(&phone_val)
     .bind(&phone_norm)
+    .bind(&account_type)
     .bind(&password_hash)
     .bind(now)
     .execute(&mut *tx)
@@ -282,7 +296,16 @@ pub async fn register(
 
     tx.commit().await?;
 
-    let user = to_user_dto(&state, username, email_val, phone_val, now, None, false);
+    let user = to_user_dto(
+        &state,
+        username,
+        email_val,
+        phone_val,
+        account_type,
+        now,
+        None,
+        false,
+    );
     Ok((
         StatusCode::CREATED,
         Json(AuthResponse {
@@ -309,7 +332,7 @@ pub async fn login(
     let phone_guess = try_normalize_phone_lookup(ident);
 
     let row = sqlx::query_as::<_, UserRow>(
-        "SELECT id, username, email, phone, role, is_disabled, password_hash, avatar_file, created_at
+        "SELECT id, username, email, phone, account_type, role, is_disabled, password_hash, avatar_file, created_at
          FROM users
          WHERE username_lower = ?
             OR email_lower = ?
@@ -322,6 +345,13 @@ pub async fn login(
     .bind(&phone_guess)
     .fetch_optional(&state.db)
     .await?;
+
+    // Unknown names are counted too, so a lock never reveals which accounts exist.
+    let attempt_key = match &row {
+        Some(user) => user.id.clone(),
+        None => hash_token(&ident_lower),
+    };
+    state.login_attempts.begin(&attempt_key)?;
 
     let Some(user) = row else {
         return Err(AppError::unauthorized(
@@ -341,6 +371,8 @@ pub async fn login(
         ));
     }
 
+    state.login_attempts.clear(&attempt_key);
+
     let now = now_ms();
     let (raw_token, token_hash) = generate_token();
     sqlx::query(
@@ -359,6 +391,7 @@ pub async fn login(
         user.username,
         user.email,
         user.phone,
+        user.account_type,
         user.created_at,
         user.avatar_file.as_deref(),
         is_admin,
@@ -376,6 +409,7 @@ pub async fn me(State(state): State<AppState>, user: AuthUser) -> Json<MeRespons
         user.username,
         user.email,
         user.phone,
+        user.account_type,
         user.created_at,
         user.avatar_file.as_deref(),
         is_admin,
@@ -433,13 +467,19 @@ pub async fn update_profile(
         }
     }
 
+    let next_account_type = match req.account_type.as_deref() {
+        Some(raw) => normalize_account_type(Some(raw)),
+        None => user.account_type.clone(),
+    };
+
     sqlx::query(
-        "UPDATE users SET email = ?, email_lower = ?, phone = ?, phone_normalized = ? WHERE id = ?",
+        "UPDATE users SET email = ?, email_lower = ?, phone = ?, phone_normalized = ?, account_type = ? WHERE id = ?",
     )
     .bind(&email_val)
     .bind(&email_lower)
     .bind(&phone_val)
     .bind(&phone_norm)
+    .bind(&next_account_type)
     .bind(&user.id)
     .execute(&state.db)
     .await?;
@@ -450,6 +490,7 @@ pub async fn update_profile(
         user.username,
         email_val,
         phone_val,
+        next_account_type,
         user.created_at,
         user.avatar_file.as_deref(),
         is_admin,

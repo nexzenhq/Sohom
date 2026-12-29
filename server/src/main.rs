@@ -3,6 +3,7 @@ mod cli;
 mod config;
 mod db;
 mod error;
+mod limits;
 mod models;
 mod routes;
 
@@ -24,6 +25,11 @@ pub struct AppState {
     pub db: SqlitePool,
     pub config: Arc<config::Config>,
     pub started_at: Instant,
+    /// Wrong passwords, per account.
+    pub login_attempts: Arc<limits::Attempts>,
+    /// Wrong pickup PINs, per host and meal.
+    pub pin_attempts: Arc<limits::Attempts>,
+    pub backup_cooldown: Arc<limits::Attempts>,
 }
 
 impl FromRef<AppState> for SqlitePool {
@@ -32,8 +38,10 @@ impl FromRef<AppState> for SqlitePool {
     }
 }
 
+const ACTIVITY_TTL_MS: i64 = 30 * 24 * 60 * 60 * 1000;
+
 /// Runs periodic maintenance without blocking HTTP handlers:
-/// expires stale listings, removes expired sessions, and runs SQLite query planner optimization.
+/// expires stale listings, removes expired sessions and old activity, and runs SQLite query planner optimization.
 fn spawn_maintenance_task(pool: SqlitePool) {
     tokio::spawn(async move {
         let mut tick = tokio::time::interval(Duration::from_secs(60));
@@ -43,10 +51,14 @@ fn spawn_maintenance_task(pool: SqlitePool) {
             cycles += 1;
             let _ = routes::listings::expire_stale_listings(&pool).await;
 
-            // Prune expired sessions and refresh SQLite planner stats once an hour.
+            // Prune expired sessions and old activity, and refresh SQLite planner stats once an hour.
             if cycles % 60 == 0 {
                 let _ = sqlx::query("DELETE FROM sessions WHERE expires_at <= ?")
                     .bind(models::now_ms())
+                    .execute(&pool)
+                    .await;
+                let _ = sqlx::query("DELETE FROM activity_log WHERE created_at < ?")
+                    .bind(models::now_ms() - ACTIVITY_TTL_MS)
                     .execute(&pool)
                     .await;
                 let _ = sqlx::query("PRAGMA optimize").execute(&pool).await;
@@ -110,6 +122,9 @@ async fn main() {
         db: pool.clone(),
         config: Arc::new(cfg.clone()),
         started_at: Instant::now(),
+        login_attempts: Arc::new(limits::Attempts::new(5, Duration::from_secs(15 * 60))),
+        pin_attempts: Arc::new(limits::Attempts::new(5, Duration::from_secs(5 * 60))),
+        backup_cooldown: Arc::new(limits::Attempts::new(1, Duration::from_secs(60))),
     };
     let app = routes::build_router(state);
 

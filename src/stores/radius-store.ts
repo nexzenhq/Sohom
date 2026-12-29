@@ -1,6 +1,7 @@
-import AsyncStorage from "@react-native-async-storage/async-storage";
 import { create } from "zustand";
-import { createJSONStorage, persist } from "zustand/middleware";
+import { persist } from "zustand/middleware";
+
+import { persistStorage } from "@/lib/persist-storage";
 
 export const RADIUS_OPTIONS_KM = [1, 3, 5, 10] as const;
 
@@ -18,7 +19,7 @@ export const useRadiusStore = create<RadiusState>()(
 		}),
 		{
 			name: "@food_service/search_radius",
-			storage: createJSONStorage(() => AsyncStorage),
+			storage: persistStorage,
 			partialize: ({ radiusKm }) => ({ radiusKm }),
 		},
 	),

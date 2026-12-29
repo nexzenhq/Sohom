@@ -19,14 +19,15 @@ import { TextField } from "@/components/ui/TextField";
 import { RADIUS_OPTIONS_KM, useListings } from "@/hooks/useListings";
 import { LANGUAGE_OPTIONS, useStrings } from "@/i18n";
 import { roleKey } from "@/lib/design-tokens";
-import { isRemoteApiEnabled } from "@/services/api";
-import { isLive } from "@/services/listings";
 import { useNoticeStore } from "@/stores/notice-store";
 import { usePreferencesStore } from "@/stores/preferences-store";
-import { selectAvatarUri, selectUsername, useSessionStore } from "@/stores/session-store";
-import type { FoodRole, Language } from "@/types/food";
-
-type DefaultRoleOption = "none" | "looking" | "serving";
+import {
+	selectAccountType,
+	selectAvatarUri,
+	selectUsername,
+	useSessionStore,
+} from "@/stores/session-store";
+import type { AccountType, Language, ThemePreference } from "@/types/food";
 
 const ProfileScreen = () => {
 	const router = useRouter();
@@ -34,17 +35,18 @@ const ProfileScreen = () => {
 	const session = useSessionStore((s) => s.session);
 	const isAuthenticated = session !== null;
 	const username = useSessionStore(selectUsername);
+	const accountType = useSessionStore(selectAccountType);
 	const avatarUri = useSessionStore(selectAvatarUri);
 	const role = useSessionStore((s) => s.role);
 	const logout = useSessionStore((s) => s.logout);
 	const uploadAvatar = useSessionStore((s) => s.uploadAvatar);
 	const removeAvatar = useSessionStore((s) => s.removeAvatar);
 	const updateContact = useSessionStore((s) => s.updateContact);
-	const defaultRole = usePreferencesStore((s) => s.defaultRole);
+	const updateAccountType = useSessionStore((s) => s.updateAccountType);
 	const notificationsEnabled = usePreferencesStore((s) => s.notificationsEnabled);
-	const liteMode = usePreferencesStore((s) => s.liteMode);
 	const devPerfMonitorEnabled = usePreferencesStore((s) => s.devPerfMonitorEnabled);
 	const language = usePreferencesStore((s) => s.language);
+	const theme = usePreferencesStore((s) => s.theme);
 	const updatePreferences = usePreferencesStore((s) => s.updatePreferences);
 	const showNotice = useNoticeStore((s) => s.showNotice);
 
@@ -54,22 +56,17 @@ const ProfileScreen = () => {
 	const [contactError, setContactError] = useState<string | null>(null);
 	const [photoBusy, setPhotoBusy] = useState(false);
 
-	const {
-		stats,
-		currentBroadcast,
-		pending,
-		radiusKm,
-		setRadiusKm,
-		refresh,
-		resetDemoListings,
-		expireBroadcastNow,
-	} = useListings();
+	const { stats, radiusKm, setRadiusKm, refresh } = useListings();
 
-	const defaultRoleOptions = [
-		{ value: "none", label: t.profile.askMe },
-		{ value: "looking", label: t.profile.looking },
-		{ value: "serving", label: t.profile.serving },
-	] as const;
+	const accountTypeOptions: readonly { value: AccountType; label: string }[] = [
+		{ value: "general", label: t.accountType.general },
+		{ value: "host", label: t.accountType.host },
+	];
+	const themeOptions: readonly { value: ThemePreference; label: string }[] = [
+		{ value: "system", label: t.theme.system },
+		{ value: "light", label: t.theme.light },
+		{ value: "dark", label: t.theme.dark },
+	];
 	const radiusChips = RADIUS_OPTIONS_KM.map((km) => ({ value: km, label: t.km(km) }));
 
 	useFocusEffect(
@@ -137,13 +134,20 @@ const ProfileScreen = () => {
 		}
 	};
 
-	const handleDefaultRole = (next: DefaultRoleOption) => {
-		const nextRole: FoodRole = next === "none" ? null : next;
-		updatePreferences({ defaultRole: nextRole });
-		showNotice("info", t.notice.defaultModeSaved);
+	const handleAccountType = async (next: AccountType) => {
+		if (next === accountType) return;
+		const ok = await updateAccountType(next);
+		if (!ok) {
+			showNotice("error", t.notice.actionFailed);
+			return;
+		}
+		const label = next === "host" ? t.accountType.host : t.accountType.general;
+		showNotice("info", t.accountType.switched(label));
 	};
 
 	const handleLanguage = (next: Language) => updatePreferences({ language: next });
+
+	const handleTheme = (next: ThemePreference) => updatePreferences({ theme: next });
 
 	const handleSignOut = () => {
 		logout();
@@ -166,7 +170,7 @@ const ProfileScreen = () => {
 		return (
 			<Screen role="none">
 				{header}
-				<Card className="mt-10 gap-4">
+				<Card className="mt-4 gap-4">
 					<AppText variant="title">{t.profile.signedOut}</AppText>
 					<AppText variant="callout" tone="muted">
 						{t.profile.signedOutHint}
@@ -178,6 +182,30 @@ const ProfileScreen = () => {
 						onPress={() => router.replace("/" as Href)}
 					/>
 				</Card>
+
+				<Card className="gap-5">
+					<AppText variant="headline">{t.profile.preferences}</AppText>
+					<View className="gap-2.5">
+						<AppText variant="label" tone="muted">
+							{t.theme.title}
+						</AppText>
+						<SegmentedControl
+							options={themeOptions}
+							value={theme}
+							onChange={handleTheme}
+						/>
+					</View>
+					<View className="gap-2.5">
+						<AppText variant="label" tone="muted">
+							{t.language.title}
+						</AppText>
+						<SegmentedControl
+							options={LANGUAGE_OPTIONS}
+							value={language}
+							onChange={handleLanguage}
+						/>
+					</View>
+				</Card>
 			</Screen>
 		);
 	}
@@ -186,7 +214,7 @@ const ProfileScreen = () => {
 		<Screen role={roleKey(role)}>
 			{header}
 
-			<View className="items-center gap-3 pt-6 pb-4">
+			<View className="items-center gap-3 pt-3 pb-2">
 				<Pressable
 					accessibilityRole="button"
 					accessibilityLabel={avatarUri ? t.profile.changePhoto : t.profile.addPhoto}
@@ -214,11 +242,14 @@ const ProfileScreen = () => {
 
 			<Card>
 				<StatRow
-					stats={[
-						{ label: t.profile.mealsShared, value: t.num(stats.mealsShared) },
-						{ label: t.profile.claimed, value: t.num(stats.servingsClaimed) },
-						{ label: t.profile.liveNow, value: t.num(stats.activeBroadcasts) },
-					]}
+					stats={
+						role === "serving"
+							? [
+									{ label: t.profile.mealsShared, value: t.num(stats.mealsShared) },
+									{ label: t.profile.liveNow, value: t.num(stats.activeBroadcasts) },
+								]
+							: [{ label: t.profile.claimed, value: t.num(stats.servingsClaimed) }]
+					}
 				/>
 			</Card>
 
@@ -278,6 +309,13 @@ const ProfileScreen = () => {
 
 				<View className="gap-2.5">
 					<AppText variant="label" tone="muted">
+						{t.theme.title}
+					</AppText>
+					<SegmentedControl options={themeOptions} value={theme} onChange={handleTheme} />
+				</View>
+
+				<View className="gap-2.5">
+					<AppText variant="label" tone="muted">
 						{t.language.title}
 					</AppText>
 					<SegmentedControl
@@ -289,12 +327,12 @@ const ProfileScreen = () => {
 
 				<View className="gap-2.5">
 					<AppText variant="label" tone="muted">
-						{t.profile.startMode}
+						{t.accountType.label}
 					</AppText>
 					<SegmentedControl
-						options={defaultRoleOptions}
-						value={defaultRole ?? "none"}
-						onChange={handleDefaultRole}
+						options={accountTypeOptions}
+						value={accountType}
+						onChange={handleAccountType}
 					/>
 				</View>
 
@@ -320,14 +358,6 @@ const ProfileScreen = () => {
 					onValueChange={(val) => updatePreferences({ notificationsEnabled: val })}
 				/>
 
-				<SwitchRow
-					icon="leaf-outline"
-					title={t.profile.liteMode}
-					subtitle={t.profile.liteModeHint}
-					value={liteMode}
-					onValueChange={(val) => updatePreferences({ liteMode: val })}
-				/>
-
 				<ListRow
 					icon="shield-checkmark-outline"
 					title={t.safety.title}
@@ -347,24 +377,6 @@ const ProfileScreen = () => {
 
 			<Card className="gap-3">
 				<AppText variant="headline">{t.profile.account}</AppText>
-				{!isRemoteApiEnabled ? (
-					<Button
-						fullWidth
-						icon="refresh-outline"
-						label={t.profile.resetDemo}
-						loading={pending.reset}
-						onPress={resetDemoListings}
-					/>
-				) : null}
-				{__DEV__ && currentBroadcast && isLive(currentBroadcast) ? (
-					<Button
-						fullWidth
-						icon="hourglass-outline"
-						label={t.profile.expireNow}
-						loading={pending.expire}
-						onPress={() => expireBroadcastNow(currentBroadcast.id)}
-					/>
-				) : null}
 				<Button
 					fullWidth
 					tone="danger"

@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { useStrings } from "@/i18n";
+import { userRsvpStatus } from "@/lib/community";
 import { communityRepository, type CreateCommunityPostInput } from "@/services/community";
 import { useNoticeStore } from "@/stores/notice-store";
 import { selectUsername, useSessionStore } from "@/stores/session-store";
@@ -40,8 +41,7 @@ export const useCommunity = () => {
 
 	const deleteMutation = useMutation({
 		...defaults,
-		mutationFn: ({ id, author }: { id: string; author: string }) =>
-			communityRepository.deletePost(id, author),
+		mutationFn: communityRepository.deletePost,
 		onSuccess: (deleted) => {
 			if (deleted) showNotice("info", t.notice.communityDeleted);
 		},
@@ -49,11 +49,11 @@ export const useCommunity = () => {
 
 	const rsvpMutation = useMutation({
 		...defaults,
-		mutationFn: (args: { postId: string; username: string; status: RsvpStatus }) =>
-			communityRepository.toggleRsvp(args.postId, args.username, args.status),
-		onSuccess: (updated, args) => {
+		mutationFn: (args: { postId: string; status: RsvpStatus }) =>
+			communityRepository.toggleRsvp(args.postId, args.status),
+		onSuccess: (updated) => {
 			if (!updated) return;
-			const active = updated.rsvps.find((r) => r.username === args.username)?.status;
+			const active = userRsvpStatus(updated, username);
 			if (!active) {
 				showNotice("info", t.notice.rsvpCleared);
 				return;
@@ -67,8 +67,8 @@ export const useCommunity = () => {
 
 	const commentMutation = useMutation({
 		...defaults,
-		mutationFn: (args: { postId: string; author: string; body: string }) =>
-			communityRepository.addComment(args.postId, args.author, args.body),
+		mutationFn: (args: { postId: string; body: string }) =>
+			communityRepository.addComment(args.postId, args.body),
 		onSuccess: (updated) => {
 			if (updated) showNotice("success", t.notice.commentAdded);
 		},
@@ -76,8 +76,8 @@ export const useCommunity = () => {
 
 	const deleteCommentMutation = useMutation({
 		...defaults,
-		mutationFn: (args: { postId: string; commentId: string; author: string }) =>
-			communityRepository.deleteComment(args.postId, args.commentId, args.author),
+		mutationFn: (args: { postId: string; commentId: string }) =>
+			communityRepository.deleteComment(args.postId, args.commentId),
 		onSuccess: (updated) => {
 			if (updated) showNotice("info", t.notice.commentDeleted);
 		},
@@ -99,24 +99,10 @@ export const useCommunity = () => {
 		},
 	});
 
-	const pledgeMutation = useMutation({
-		...defaults,
-		mutationFn: (args: { postId: string; amountBdt: number }) =>
-			communityRepository.pledgeFunding(args.postId, args.amountBdt),
-		onSuccess: (updated, args) => {
-			if (updated) showNotice("success", t.notice.fundingPledged(args.amountBdt));
-		},
-	});
-
-	const resetMutation = useMutation({
-		...defaults,
-		mutationFn: communityRepository.resetDemoPosts,
-		onSuccess: () => showNotice("info", t.notice.communityReset),
-	});
-
 	return {
 		posts: postsQuery.data ?? EMPTY_POSTS,
 		isLoading: postsQuery.isLoading,
+		loadFailed: postsQuery.isLoadingError,
 		refresh: () => queryClient.invalidateQueries({ queryKey: communityKey }),
 		pending: {
 			create: createMutation.isPending,
@@ -125,38 +111,27 @@ export const useCommunity = () => {
 			comment: commentMutation.isPending,
 			deleteComment: deleteCommentMutation.isPending,
 			partner: partnerMutation.isPending,
-			pledge: pledgeMutation.isPending,
-			reset: resetMutation.isPending,
 		},
-		createPost: (
-			input: Omit<CreateCommunityPostInput, "author">,
-			onDone?: () => void,
-		) => {
-			if (!username) return;
-			createMutation.mutate({ ...input, author: username }, { onSuccess: onDone });
-		},
-		deletePost: (id: string, onDone?: () => void) => {
-			if (!username) return;
-			deleteMutation.mutate({ id, author: username }, { onSuccess: onDone });
-		},
+		createPost: (input: CreateCommunityPostInput, onDone?: () => void) =>
+			createMutation.mutate(input, { onSuccess: onDone }),
+		deletePost: (id: string, onDone?: () => void) =>
+			deleteMutation.mutate(id, { onSuccess: onDone }),
 		toggleRsvp: (postId: string, status: RsvpStatus) => {
 			if (!username) {
 				showNotice("warning", t.community.signInToEngage);
 				return;
 			}
-			rsvpMutation.mutate({ postId, username, status });
+			rsvpMutation.mutate({ postId, status });
 		},
 		addComment: (postId: string, body: string, onDone?: () => void) => {
 			if (!username) {
 				showNotice("warning", t.community.signInToEngage);
 				return;
 			}
-			commentMutation.mutate({ postId, author: username, body }, { onSuccess: onDone });
+			commentMutation.mutate({ postId, body }, { onSuccess: onDone });
 		},
-		deleteComment: (postId: string, commentId: string) => {
-			if (!username) return;
-			deleteCommentMutation.mutate({ postId, commentId, author: username });
-		},
+		deleteComment: (postId: string, commentId: string) =>
+			deleteCommentMutation.mutate({ postId, commentId }),
 		togglePartnerOrg: (postId: string, orgName: string, onDone?: () => void) => {
 			if (!username) {
 				showNotice("warning", t.community.signInToEngage);
@@ -164,13 +139,5 @@ export const useCommunity = () => {
 			}
 			partnerMutation.mutate({ postId, orgName }, { onSuccess: onDone });
 		},
-		pledgeFunding: (postId: string, amountBdt: number) => {
-			if (!username) {
-				showNotice("warning", t.community.signInToEngage);
-				return;
-			}
-			pledgeMutation.mutate({ postId, amountBdt });
-		},
-		resetDemoPosts: () => resetMutation.mutate(),
 	};
 };

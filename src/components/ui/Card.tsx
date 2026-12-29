@@ -15,7 +15,7 @@ export interface CardProps {
 	className?: string;
 }
 
-/** Rounded dark surface. Base building block for every panel in the app. */
+/** Rounded surface. Base building block for every panel in the app. */
 export const Card = ({
 	children,
 	onPress,
@@ -24,7 +24,7 @@ export const Card = ({
 	className,
 }: CardProps) => {
 	const classes = cn(
-		"rounded-[28px] border bg-card p-5",
+		"border-continuous rounded-[24px] border bg-card p-5",
 		selected ? "border-accent" : "border-border",
 		className,
 	);

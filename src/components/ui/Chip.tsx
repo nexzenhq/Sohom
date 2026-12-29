@@ -1,4 +1,4 @@
-import { View } from "react-native";
+import { ScrollView, View } from "react-native";
 
 import { cn } from "@/lib/cn";
 
@@ -23,7 +23,7 @@ export const Chip = ({ label, selected, onPress }: ChipProps) => {
 		>
 			<View
 				className={cn(
-					"min-h-8 items-center justify-center rounded-full px-3.5",
+					"min-h-8 items-center justify-center overflow-hidden rounded-[16px] px-3.5",
 					selected ? "bg-accent" : "bg-raised",
 				)}
 			>
@@ -48,7 +48,7 @@ export interface ChipGroupProps<T> {
 	className?: string;
 }
 
-/** Single-select row of chips. */
+/** Single-select row of chips. Scrolls sideways when the labels outgrow the screen. */
 export const ChipGroup = <T,>({
 	options,
 	value,
@@ -56,7 +56,12 @@ export const ChipGroup = <T,>({
 	className,
 }: ChipGroupProps<T>) => {
 	return (
-		<View className={cn("flex-row flex-wrap gap-x-2", className)}>
+		<ScrollView
+			horizontal
+			showsHorizontalScrollIndicator={false}
+			className={cn("grow-0", className)}
+			contentContainerClassName="gap-2"
+		>
 			{options.map((option) => (
 				<Chip
 					key={String(option.value)}
@@ -65,6 +70,6 @@ export const ChipGroup = <T,>({
 					onPress={() => onChange(option.value)}
 				/>
 			))}
-		</View>
+		</ScrollView>
 	);
 };

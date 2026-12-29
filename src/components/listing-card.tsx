@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useRouter } from "expo-router";
+import { type Href, useRouter } from "expo-router";
 import { Linking, Share, View } from "react-native";
 
 import { BroadcastActions } from "@/components/broadcast-actions";
@@ -19,7 +19,6 @@ import {
 	waitingPins,
 } from "@/lib/listing-display";
 import { adminApi } from "@/services/admin";
-import { isRemoteApiEnabled } from "@/services/api";
 import { isLive } from "@/services/listings";
 import { useNoticeStore } from "@/stores/notice-store";
 import {
@@ -53,12 +52,12 @@ export const ListingBadges = ({ listing }: { listing: FoodListing }) => {
 export const ConfirmPickupButton = ({ listing }: { listing: FoodListing }) => {
 	const t = useStrings();
 	const router = useRouter();
-	if (listing.claims.length === 0) return null;
 	const waiting = listing.claims.filter((c) => c.pickedUpAt === null).length;
+	if (waiting === 0) return null;
 	return (
 		<Button
 			fullWidth
-			tone={waiting > 0 ? "primary" : "secondary"}
+			tone="primary"
 			icon="checkmark-done-outline"
 			label={`${t.handoff.confirm} · ${t.handoff.waiting(waiting)}`}
 			onPress={() => router.push({ pathname: "/handoff", params: { id: listing.id } })}
@@ -121,6 +120,7 @@ export const ListingCard = ({ listing, onClose }: ListingCardProps) => {
 		extendBroadcast,
 		renewBroadcast,
 		togglePauseBroadcast,
+		expireBroadcastNow,
 	} = useListings();
 
 	const isMine = listing.serverName === username;
@@ -130,7 +130,7 @@ export const ListingCard = ({ listing, onClose }: ListingCardProps) => {
 
 	return (
 		<Card className="gap-3">
-			<View className="flex-row items-start gap-3">
+			<View className="flex-row items-start gap-2">
 				<View className="flex-1 gap-1">
 					<AppText variant="headline">{listing.title}</AppText>
 					<AppText variant="caption" tone="muted">
@@ -143,13 +143,22 @@ export const ListingCard = ({ listing, onClose }: ListingCardProps) => {
 						].join(" · ")}
 					</AppText>
 				</View>
-				{onClose ? (
-					<IconButton
-						icon="close"
-						accessibilityLabel={t.common.close}
-						onPress={onClose}
-					/>
-				) : null}
+				<View className="flex-row items-center gap-1.5">
+					{isLive(listing) ? (
+						<IconButton
+							icon="share-social-outline"
+							accessibilityLabel={t.claim.share}
+							onPress={() => shareListing(listing)}
+						/>
+					) : null}
+					{onClose ? (
+						<IconButton
+							icon="close"
+							accessibilityLabel={t.common.close}
+							onPress={onClose}
+						/>
+					) : null}
+				</View>
 			</View>
 
 			<ListingBadges listing={listing} />
@@ -171,6 +180,7 @@ export const ListingCard = ({ listing, onClose }: ListingCardProps) => {
 						onExtend={() => extendBroadcast(listing.id)}
 						onEdit={() => openBroadcastForm(listing.id)}
 						onRenew={() => renewBroadcast(listing.id)}
+						onEnd={() => expireBroadcastNow(listing.id)}
 						onStartNew={() => openBroadcastForm()}
 					/>
 					<ConfirmPickupButton listing={listing} />
@@ -205,7 +215,7 @@ export const ListingCard = ({ listing, onClose }: ListingCardProps) => {
 							icon="close-circle-outline"
 							label={t.claim.cancel}
 							loading={pending.unclaim}
-							onPress={() => cancelClaim(listing.id, username)}
+							onPress={() => cancelClaim(listing.id)}
 						/>
 					</View>
 				</View>
@@ -216,29 +226,29 @@ export const ListingCard = ({ listing, onClose }: ListingCardProps) => {
 							{t.explore.approxArea}
 						</AppText>
 					) : null}
-					<Button
-						fullWidth
-						tone="primary"
-						icon="hand-left-outline"
-						label={listing.status === "active" ? t.map.claim : t.map.notAvailable}
-						loading={pending.claim}
-						disabled={listing.status !== "active"}
-						onPress={() => claimListing(listing.id, username ?? "guest")}
-					/>
+					{username ? (
+						<Button
+							fullWidth
+							tone="primary"
+							icon="hand-left-outline"
+							label={listing.status === "active" ? t.map.claim : t.map.notAvailable}
+							loading={pending.claim}
+							disabled={listing.status !== "active"}
+							onPress={() => claimListing(listing.id)}
+						/>
+					) : (
+						<Button
+							fullWidth
+							tone="primary"
+							icon="log-in-outline"
+							label={t.map.signInToClaim}
+							onPress={() => router.navigate("/" as Href)}
+						/>
+					)}
 				</View>
 			)}
 
-			{isLive(listing) ? (
-				<Button
-					tone="ghost"
-					size="compact"
-					icon="share-social-outline"
-					label={t.claim.share}
-					onPress={() => shareListing(listing)}
-				/>
-			) : null}
-
-			{isAdmin && isRemoteApiEnabled ? (
+			{isAdmin ? (
 				<Button
 					tone="danger"
 					size="compact"

@@ -85,12 +85,6 @@ pub struct PartnerOrgRequest {
     pub org_name: String,
 }
 
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct PledgeRequest {
-    pub amount_bdt: i64,
-}
-
 #[derive(Serialize)]
 pub struct DeletePostResponse {
     pub ok: bool,
@@ -481,7 +475,7 @@ pub async fn delete_comment(
 
 pub async fn toggle_partner_org(
     State(state): State<AppState>,
-    _user: AuthUser,
+    user: AuthUser,
     Path(post_id): Path<String>,
     Json(req): Json<PartnerOrgRequest>,
 ) -> Result<Json<Option<CommunityPostDto>>, AppError> {
@@ -491,16 +485,20 @@ pub async fn toggle_partner_org(
     }
 
     let mut tx = state.db.begin().await?;
-    let row: Option<(String, String)> =
-        sqlx::query_as("SELECT kind, partner_orgs_json FROM community_posts WHERE id = ?")
-            .bind(&post_id)
-            .fetch_optional(&mut *tx)
-            .await?;
+    let row: Option<(String, String, String)> = sqlx::query_as(
+        "SELECT kind, partner_orgs_json, author_user_id FROM community_posts WHERE id = ?",
+    )
+    .bind(&post_id)
+    .fetch_optional(&mut *tx)
+    .await?;
 
-    let Some((kind, json)) = row else {
+    let Some((kind, json, author_id)) = row else {
         tx.rollback().await?;
         return Ok(Json(None));
     };
+    if author_id != user.id && !user.is_admin() {
+        return Err(AppError::forbidden("Only the author can change partners"));
+    }
     if kind != "ngo_campaign" {
         tx.rollback().await?;
         return Ok(Json(None));
@@ -521,31 +519,5 @@ pub async fn toggle_partner_org(
         .await?;
     tx.commit().await?;
 
-    Ok(Json(load_single_post(&state, &post_id).await?))
-}
-
-pub async fn pledge_funding(
-    State(state): State<AppState>,
-    _user: AuthUser,
-    Path(post_id): Path<String>,
-    Json(req): Json<PledgeRequest>,
-) -> Result<Json<Option<CommunityPostDto>>, AppError> {
-    if req.amount_bdt <= 0 || req.amount_bdt > 10_000_000 {
-        return Ok(Json(None));
-    }
-
-    let res = sqlx::query(
-        "UPDATE community_posts
-         SET funding_raised_bdt = COALESCE(funding_raised_bdt, 0) + ?
-         WHERE id = ? AND kind = 'ngo_campaign'",
-    )
-    .bind(req.amount_bdt)
-    .bind(&post_id)
-    .execute(&state.db)
-    .await?;
-
-    if res.rows_affected() == 0 {
-        return Ok(Json(None));
-    }
     Ok(Json(load_single_post(&state, &post_id).await?))
 }

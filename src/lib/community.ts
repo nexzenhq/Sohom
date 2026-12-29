@@ -29,12 +29,6 @@ export const userRsvpStatus = (
 	return post.rsvps.find((r) => r.username === username)?.status ?? null;
 };
 
-/** Clamped 0-100 progress percentage for NGO campaign funding bars. */
-export const fundingProgressPct = (raised = 0, goal = 0): number => {
-	if (goal <= 0 || raised <= 0) return 0;
-	return Math.min(100, Math.round((raised / goal) * 100));
-};
-
 /** Filters posts by selected category tab, preserving newest-first order. */
 export const filterPosts = (
 	posts: readonly CommunityPost[],

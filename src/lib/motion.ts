@@ -8,6 +8,7 @@ import {
 	FadeOutUp,
 	LinearTransition,
 	ReduceMotion,
+	useReducedMotion,
 } from "react-native-reanimated";
 
 /**
@@ -25,8 +26,7 @@ export const timing = {
 	base: { duration: BASE, easing: EASE_OUT, reduceMotion: ReduceMotion.System },
 } as const;
 
-/** Layout animations for `entering`, `exiting` and `layout`. */
-export const motion = {
+const MOTION = {
 	fadeIn: FadeIn.duration(BASE).easing(EASE_OUT),
 	fadeOut: FadeOut.duration(FAST).easing(EASE_OUT),
 	riseIn: FadeInDown.duration(BASE).easing(EASE_OUT),
@@ -35,3 +35,11 @@ export const motion = {
 	liftOut: FadeOutUp.duration(FAST).easing(EASE_OUT),
 	layout: LinearTransition.duration(BASE).easing(EASE_OUT),
 } as const;
+
+const NO_MOTION: Partial<typeof MOTION> = {};
+
+/**
+ * Layout animations for `entering`, `exiting` and `layout`. Empty when the phone removes
+ * animations: on Android a skipped `entering` leaves the view invisible.
+ */
+export const useMotion = () => (useReducedMotion() ? NO_MOTION : MOTION);

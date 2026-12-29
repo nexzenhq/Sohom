@@ -12,7 +12,8 @@ use uuid::Uuid;
 use crate::{
     auth::{record_admin_audit, AuthUser, OptionalUser},
     error::AppError,
-    models::{now_ms, VolunteerEventDto, VolunteerShiftDto},
+    models::{now_ms, VolunteerContactDto, VolunteerEventDto, VolunteerShiftDto},
+    routes::auth::normalize_phone,
     AppState,
 };
 
@@ -41,6 +42,8 @@ struct ShiftRow {
 struct SignupRow {
     shift_id: String,
     username: String,
+    full_name: String,
+    phone: String,
 }
 
 #[derive(Deserialize)]
@@ -54,6 +57,13 @@ pub struct CreateEventRequest {
     pub shift_hours: i64,
     pub shift_count: i64,
     pub slots_per_shift: i64,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SignUpRequest {
+    pub full_name: String,
+    pub phone: String,
 }
 
 #[derive(Serialize)]
@@ -96,11 +106,11 @@ pub async fn list_upcoming(
     let shifts = sq.fetch_all(&state.db).await?;
 
     let shift_ids: Vec<String> = shifts.iter().map(|s| s.id.clone()).collect();
-    let mut signups_by_shift: HashMap<String, Vec<String>> = HashMap::new();
+    let mut signups_by_shift: HashMap<String, Vec<VolunteerContactDto>> = HashMap::new();
     if !shift_ids.is_empty() {
         let sp = vec!["?"; shift_ids.len()].join(", ");
         let signups_sql = format!(
-            "SELECT shift_id, username FROM volunteer_signups
+            "SELECT shift_id, username, full_name, phone FROM volunteer_signups
              WHERE shift_id IN ({sp})
              ORDER BY created_at ASC"
         );
@@ -112,13 +122,18 @@ pub async fn list_upcoming(
             signups_by_shift
                 .entry(row.shift_id)
                 .or_default()
-                .push(row.username);
+                .push(VolunteerContactDto {
+                    username: row.username,
+                    full_name: row.full_name,
+                    phone: row.phone,
+                });
         }
     }
 
     let mut shifts_by_event: HashMap<String, Vec<VolunteerShiftDto>> = HashMap::new();
     for shift in shifts {
-        let volunteers = signups_by_shift.remove(&shift.id).unwrap_or_default();
+        let contacts = signups_by_shift.remove(&shift.id).unwrap_or_default();
+        let volunteers = contacts.iter().map(|c| c.username.clone()).collect();
         shifts_by_event
             .entry(shift.event_id)
             .or_default()
@@ -128,6 +143,7 @@ pub async fn list_upcoming(
                 ends_at: shift.ends_at,
                 slots: shift.slots,
                 volunteers,
+                contacts,
             });
     }
 
@@ -142,6 +158,7 @@ pub async fn list_upcoming(
                 .into_iter()
                 .map(|mut s| {
                     if !is_organizer {
+                        s.contacts.clear();
                         // Preserve slot count and viewer's own membership without exposing others.
                         s.volunteers = s
                             .volunteers
@@ -234,6 +251,7 @@ pub async fn create_event(
             ends_at,
             slots,
             volunteers: Vec::new(),
+            contacts: Vec::new(),
         });
     }
 
@@ -290,7 +308,17 @@ pub async fn sign_up(
     State(state): State<AppState>,
     user: AuthUser,
     Path((event_id, shift_id)): Path<(String, String)>,
+    Json(req): Json<SignUpRequest>,
 ) -> Result<Json<OkResponse>, AppError> {
+    let full_name: String = req.full_name.trim().chars().take(80).collect();
+    let phone = normalize_phone(Some(&req.phone))?.map(|(phone, _)| phone);
+    let Some(phone) = phone.filter(|_| !full_name.is_empty()) else {
+        return Err(AppError::bad_request(
+            "missingFields",
+            "Full name and phone are required",
+        ));
+    };
+
     let now = now_ms();
     let mut tx = state.db.begin().await?;
 
@@ -318,12 +346,14 @@ pub async fn sign_up(
     }
 
     let inserted = sqlx::query(
-        "INSERT OR IGNORE INTO volunteer_signups (shift_id, user_id, username, created_at)
-         VALUES (?, ?, ?, ?)",
+        "INSERT OR IGNORE INTO volunteer_signups (shift_id, user_id, username, full_name, phone, created_at)
+         VALUES (?, ?, ?, ?, ?, ?)",
     )
     .bind(&shift_id)
     .bind(&user.id)
     .bind(&user.username)
+    .bind(&full_name)
+    .bind(&phone)
     .bind(now)
     .execute(&mut *tx)
     .await?;

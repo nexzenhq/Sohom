@@ -1,11 +1,10 @@
-import { useRouter } from "expo-router";
 import type { ReactNode } from "react";
 import { View } from "react-native";
 
+import { ExploreViewToggle } from "@/components/explore-controls";
 import { AppText } from "@/components/ui/AppText";
 import { Card } from "@/components/ui/Card";
 import { ChipGroup } from "@/components/ui/Chip";
-import { IconButton } from "@/components/ui/IconButton";
 import { RoleScope } from "@/components/ui/Screen";
 import { RADIUS_OPTIONS_KM, useListings } from "@/hooks/useListings";
 import { useStrings } from "@/i18n";
@@ -17,6 +16,7 @@ export interface LiveMapViewProps {
 	role: FoodRole;
 	listings: FoodListing[];
 	initialListingId?: string;
+	resetKey?: string;
 	controls: ReactNode;
 }
 
@@ -26,7 +26,6 @@ export const LiveMapView = ({
 	listings,
 	controls,
 }: LiveMapViewProps) => {
-	const router = useRouter();
 	const t = useStrings();
 	const location = useLocationStore();
 	const { radiusKm, setRadiusKm } = useListings();
@@ -39,14 +38,9 @@ export const LiveMapView = ({
 	return (
 		<RoleScope role={roleKey(activeRole)}>
 			<View className="flex-1 gap-3 bg-screen p-4">
-				<View className="flex-row items-center gap-3">
-					<IconButton
-						icon="chevron-back"
-						accessibilityLabel={t.common.goBack}
-						variant="card"
-						onPress={() => router.back()}
-					/>
+				<View className="min-h-11 flex-row items-center justify-between gap-3">
 					<AppText variant="headline">{t.role[roleKey(activeRole)]}</AppText>
+					<ExploreViewToggle />
 				</View>
 				{controls}
 				<View className="flex-1 overflow-hidden rounded-[28px] border border-border">

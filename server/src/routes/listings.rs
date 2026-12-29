@@ -19,6 +19,17 @@ use crate::{
 };
 
 const DEFAULT_TTL_MS: i64 = 60 * 60 * 1000;
+/// A host's meal that still needs them: open to claims, or fully reserved with someone
+/// left to collect. Binds the current time once.
+const OPEN_MEAL: &str = "(status IN ('active', 'paused') OR (
+    status = 'claimed' AND expires_at > ? AND EXISTS (
+        SELECT 1 FROM listing_claims c
+        WHERE c.listing_id = listings.id AND c.picked_up_at IS NULL
+    )
+))";
+const MAX_WAITING_CLAIMS: i64 = 2;
+/// A scanned pass holds one person's PINs. More than this is somebody guessing.
+const MAX_PINS_PER_CHECK: usize = 10;
 const EXTEND_TTL_MS: i64 = 30 * 60 * 1000;
 const RENEW_WINDOW_MS: i64 = 2 * 60 * 60 * 1000;
 const APPROX_RADIUS_M: f64 = 200.0;
@@ -113,6 +124,10 @@ pub struct PauseRequest {
 #[serde(rename_all = "camelCase")]
 pub struct ConfirmPickupRequest {
     pub pins: Vec<String>,
+}
+
+fn broadcast_limit() -> AppError {
+    AppError::conflict("broadcastLimit", "You already have a live meal")
 }
 
 fn sanitize_tags(tags: &[String]) -> Vec<String> {
@@ -414,22 +429,23 @@ pub async fn get_current_broadcast(
     user: AuthUser,
 ) -> Result<Json<Option<FoodListingDto>>, AppError> {
     expire_stale_listings(&state.db).await?;
-    let renew_cutoff = now_ms() - RENEW_WINDOW_MS;
+    let now = now_ms();
 
-    let row = sqlx::query_as::<_, ListingRow>(
+    let row = sqlx::query_as::<_, ListingRow>(&format!(
         "SELECT id, title, description, servings, remaining_servings, server_user_id, server_name,
                 latitude, longitude, accuracy, location_ts, status, tags_json, created_at, expires_at
          FROM listings
          WHERE server_user_id = ?
            AND (
-             status IN ('active', 'paused')
+             {OPEN_MEAL}
              OR (status = 'expired' AND remaining_servings > 0 AND expires_at >= ?)
            )
-         ORDER BY created_at DESC
-         LIMIT 1",
-    )
+         ORDER BY status = 'expired', created_at DESC
+         LIMIT 1"
+    ))
     .bind(&user.id)
-    .bind(renew_cutoff)
+    .bind(now)
+    .bind(now - RENEW_WINDOW_MS)
     .fetch_optional(&state.db)
     .await?;
 
@@ -500,13 +516,14 @@ pub async fn get_my_stats(
 ) -> Result<Json<UserStatsDto>, AppError> {
     expire_stale_listings(&state.db).await?;
 
-    let (meals_shared, active_broadcasts): (i64, i64) = sqlx::query_as(
+    let (meals_shared, active_broadcasts): (i64, i64) = sqlx::query_as(&format!(
         "SELECT
             COALESCE(SUM(servings - remaining_servings), 0),
-            COALESCE(SUM(CASE WHEN status IN ('active', 'paused') THEN 1 ELSE 0 END), 0)
+            COALESCE(SUM(CASE WHEN {OPEN_MEAL} THEN 1 ELSE 0 END), 0)
          FROM listings
-         WHERE server_user_id = ?",
-    )
+         WHERE server_user_id = ?"
+    ))
+    .bind(now_ms())
     .bind(&user.id)
     .fetch_one(&state.db)
     .await?;
@@ -572,13 +589,18 @@ pub async fn create_broadcast(
     let tags_json = serde_json::to_string(&tags).map_err(AppError::internal)?;
     let id = format!("broadcast-{}", Uuid::new_v4());
 
-    sqlx::query(
+    expire_stale_listings(&state.db).await?;
+    // Checked inside the insert, so two taps on a slow network cannot both get through.
+    let inserted = sqlx::query(&format!(
         "INSERT INTO listings (
             id, title, description, servings, remaining_servings,
             server_user_id, server_name, latitude, longitude, accuracy, location_ts,
             status, tags_json, created_at, expires_at
-         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', ?, ?, ?)",
-    )
+         ) SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', ?, ?, ?
+         WHERE NOT EXISTS (
+            SELECT 1 FROM listings WHERE server_user_id = ? AND {OPEN_MEAL}
+         )"
+    ))
     .bind(&id)
     .bind(&title)
     .bind(&description)
@@ -593,8 +615,13 @@ pub async fn create_broadcast(
     .bind(&tags_json)
     .bind(now)
     .bind(now + ttl_ms)
+    .bind(&user.id)
+    .bind(now)
     .execute(&state.db)
     .await?;
+    if inserted.rows_affected() == 0 {
+        return Err(broadcast_limit());
+    }
 
     log_activity(&state.db, "create", &id, &title, now).await?;
 
@@ -630,7 +657,7 @@ pub async fn update_broadcast(
     if item.server_user_id != user.id {
         return Err(AppError::forbidden("Only the owner can edit this broadcast"));
     }
-    if item.status != "active" && item.status != "paused" {
+    if item.status == "expired" || item.expires_at <= now {
         return Ok(Json(None));
     }
 
@@ -639,6 +666,9 @@ pub async fn update_broadcast(
     let remaining = servings - claimed;
     let next_status = if remaining == 0 {
         "claimed".to_string()
+    } else if item.status == "claimed" {
+        // Adding plates to a fully reserved meal opens it again.
+        "active".to_string()
     } else {
         item.status
     };
@@ -701,7 +731,7 @@ pub async fn extend_broadcast(
     if owner_id != user.id {
         return Err(AppError::forbidden("Only the owner can extend this broadcast"));
     }
-    if status != "active" && status != "paused" {
+    if status == "expired" || expires_at <= now {
         return Ok(Json(None));
     }
 
@@ -743,11 +773,21 @@ pub async fn renew_broadcast(
         return Ok(Json(None));
     }
 
-    sqlx::query("UPDATE listings SET status = 'active', expires_at = ? WHERE id = ?")
-        .bind(now + DEFAULT_TTL_MS)
-        .bind(&id)
-        .execute(&state.db)
-        .await?;
+    let renewed = sqlx::query(&format!(
+        "UPDATE listings SET status = 'active', expires_at = ?
+         WHERE id = ? AND NOT EXISTS (
+            SELECT 1 FROM listings WHERE server_user_id = ? AND {OPEN_MEAL}
+         )"
+    ))
+    .bind(now + DEFAULT_TTL_MS)
+    .bind(&id)
+    .bind(&user.id)
+    .bind(now)
+    .execute(&state.db)
+    .await?;
+    if renewed.rows_affected() == 0 {
+        return Err(broadcast_limit());
+    }
 
     log_activity(&state.db, "renew", &id, &title, now).await?;
     Ok(Json(
@@ -825,6 +865,23 @@ pub async fn claim_listing(
     if updated.rows_affected() == 0 {
         tx.rollback().await?;
         return Ok(Json(None));
+    }
+
+    // The update above holds the write lock, so this count cannot go stale.
+    let (waiting,): (i64,) = sqlx::query_as(
+        "SELECT COUNT(*) FROM listing_claims
+         WHERE listing_id = ? AND claimer_user_id = ? AND picked_up_at IS NULL",
+    )
+    .bind(&id)
+    .bind(&user.id)
+    .fetch_one(&mut *tx)
+    .await?;
+    if waiting >= MAX_WAITING_CLAIMS {
+        tx.rollback().await?;
+        return Err(AppError::conflict(
+            "claimLimit",
+            "You already hold the most plates allowed from this meal",
+        ));
     }
 
     let existing_pins: Vec<(String,)> =
@@ -938,7 +995,7 @@ pub async fn confirm_pickup(
         .filter(|p| p.len() == 4 && p.chars().all(|c| c.is_ascii_digit()))
         .collect();
 
-    if pin_set.is_empty() {
+    if pin_set.is_empty() || pin_set.len() > MAX_PINS_PER_CHECK {
         return Ok(Json(None));
     }
 
@@ -959,6 +1016,10 @@ pub async fn confirm_pickup(
             "Only the broadcast owner can confirm pickups",
         ));
     }
+
+    // Only wrong PINs add up, so a host can check in a long queue without waiting.
+    let attempt_key = format!("{}:{id}", user.id);
+    state.pin_attempts.begin(&attempt_key)?;
 
     let mut matched_count = 0u64;
     for pin in &pin_set {
@@ -981,6 +1042,7 @@ pub async fn confirm_pickup(
     }
 
     tx.commit().await?;
+    state.pin_attempts.clear(&attempt_key);
     log_activity(&state.db, "pickup", &id, &title, now).await?;
 
     Ok(Json(
@@ -1006,7 +1068,7 @@ pub async fn expire_now(
     if owner_id != user.id {
         return Err(AppError::forbidden("Only the owner can expire this broadcast"));
     }
-    if status != "active" && status != "paused" {
+    if status == "expired" {
         return Ok(Json(None));
     }
 

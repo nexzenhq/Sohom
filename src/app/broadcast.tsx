@@ -71,10 +71,7 @@ const BroadcastScreen = () => {
 			return;
 		}
 		if (!coords) return;
-		createBroadcast(
-			{ ...details, serverName: username, location: coords },
-			{ onSuccess: () => router.back() },
-		);
+		createBroadcast({ ...details, location: coords }, { onSuccess: () => router.back() });
 	};
 
 	return (

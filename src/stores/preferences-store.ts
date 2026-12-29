@@ -1,9 +1,10 @@
-import AsyncStorage from "@react-native-async-storage/async-storage";
 import { getLocales } from "expo-localization";
+import { Uniwind } from "uniwind";
 import { create } from "zustand";
-import { createJSONStorage, persist } from "zustand/middleware";
+import { persist } from "zustand/middleware";
 
-import type { Language, UserPreferences } from "@/types/food";
+import { isWebServer, persistStorage } from "@/lib/persist-storage";
+import type { Language, ThemePreference, UserPreferences } from "@/types/food";
 
 interface PreferencesState extends UserPreferences {
 	/** False until saved preferences are restored. Gate redirects on it to avoid flashes. */
@@ -15,42 +16,48 @@ interface PreferencesState extends UserPreferences {
 const deviceLanguage = (): Language =>
 	getLocales()[0]?.languageCode === "bn" ? "bn" : "en";
 
+const applyTheme = (theme: ThemePreference) => {
+	if (isWebServer()) return;
+	Uniwind.setTheme(theme);
+};
+
 /** Device-wide preferences. They survive sign-out. Persisted to AsyncStorage. */
 export const usePreferencesStore = create<PreferencesState>()(
 	persist(
 		(set) => ({
 			hasHydrated: false,
-			defaultRole: null,
 			language: deviceLanguage(),
+			theme: "system",
 			exploreView: "map",
 			hasOnboarded: false,
 			notificationsEnabled: true,
 			devPerfMonitorEnabled: false,
-			liteMode: false,
-			updatePreferences: (patch) => set(patch),
+			updatePreferences: (patch) => {
+				if (patch.theme) applyTheme(patch.theme);
+				set(patch);
+			},
 		}),
 		{
 			name: "@food_service/preferences_store",
-			storage: createJSONStorage(() => AsyncStorage),
+			storage: persistStorage,
 			// Save only the preference fields, not the runtime flag or the setter.
 			partialize: ({
 				language,
-				defaultRole,
+				theme,
 				exploreView,
 				hasOnboarded,
 				notificationsEnabled,
 				devPerfMonitorEnabled,
-				liteMode,
 			}): UserPreferences => ({
 				language,
-				defaultRole,
+				theme,
 				exploreView,
 				hasOnboarded,
 				notificationsEnabled,
 				devPerfMonitorEnabled,
-				liteMode,
 			}),
-			onRehydrateStorage: () => () => {
+			onRehydrateStorage: () => (state) => {
+				applyTheme(state?.theme ?? "system");
 				usePreferencesStore.setState({ hasHydrated: true });
 			},
 		},

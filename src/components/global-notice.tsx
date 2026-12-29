@@ -9,7 +9,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { scheduleOnRN } from "react-native-worklets";
 
 import { Notice } from "@/components/ui/Notice";
-import { motion, timing } from "@/lib/motion";
+import { timing, useMotion } from "@/lib/motion";
 import { useNoticeStore } from "@/stores/notice-store";
 import type { UiNotice } from "@/types/food";
 
@@ -25,6 +25,7 @@ const SwipeableNotice = ({
 	onDismiss: () => void;
 }) => {
 	const offset = useSharedValue(0);
+	const motion = useMotion();
 	const pan = usePanGesture({
 		activeOffsetX: [-12, 12],
 		onUpdate: (e) => {

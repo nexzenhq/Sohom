@@ -2,11 +2,12 @@ import { type Href, useRouter } from "expo-router";
 import { View } from "react-native";
 
 import { AppText } from "@/components/ui/AppText";
+import { BrandMark } from "@/components/ui/BrandMark";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Screen } from "@/components/ui/Screen";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
-import { Icon, type IconName, Image } from "@/components/ui/styled";
+import { Icon, type IconName } from "@/components/ui/styled";
 import { LANGUAGE_OPTIONS, useStrings } from "@/i18n";
 import { usePreferencesStore } from "@/stores/preferences-store";
 
@@ -42,11 +43,7 @@ const WelcomeScreen = () => {
 			/>
 
 			<View className="items-start gap-4 pt-6 pb-2">
-				<Image
-					className="size-16"
-					source={require("@/assets/images/splash-icon.png")}
-					accessible={false}
-				/>
+				<BrandMark size="large" />
 				<AppText variant="display">{t.onboarding.title}</AppText>
 			</View>
 

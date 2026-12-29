@@ -12,16 +12,13 @@ import { SectionHeader } from "@/components/ui/SectionHeader";
 import { TextField } from "@/components/ui/TextField";
 import { useCommunity } from "@/hooks/useCommunity";
 import { useStrings } from "@/i18n";
-import { supportsRsvp } from "@/lib/community";
 import {
 	selectAdminActive,
 	selectUsername,
 	useSessionStore,
 } from "@/stores/session-store";
 
-const DEMO_PLEDGE_AMOUNTS = [100, 500, 1000] as const;
-
-/** Full post view with RSVP actions, NGO partner collab / demo funding, and discussion replies. */
+/** Full post view with RSVP actions, NGO partner collab, and discussion replies. */
 const CommunityPostDetailScreen = () => {
 	const { id } = useLocalSearchParams<{ id?: string }>();
 	const router = useRouter();
@@ -36,7 +33,6 @@ const CommunityPostDetailScreen = () => {
 		addComment,
 		deleteComment,
 		togglePartnerOrg,
-		pledgeFunding,
 	} = useCommunity();
 
 	const [reply, setReply] = useState("");
@@ -87,13 +83,7 @@ const CommunityPostDetailScreen = () => {
 						onDelete={() => deletePost(post.id, () => router.back())}
 					/>
 
-					{supportsRsvp(post.kind) ? (
-						<AppText variant="caption" tone="subtle" className="px-1">
-							{t.community.rsvp.tapToUndo}
-						</AppText>
-					) : null}
-
-					{post.kind === "ngo_campaign" ? (
+					{post.kind === "ngo_campaign" && (post.author === username || isAdmin) ? (
 						<Card className="gap-4">
 							<View className="gap-3">
 								<SectionHeader title={t.community.ngo.joinTitle} icon="people-outline" />
@@ -117,30 +107,6 @@ const CommunityPostDetailScreen = () => {
 									onPress={() => togglePartnerOrg(post.id, partnerTarget)}
 								/>
 							</View>
-
-							{post.fundingGoalBdt && post.fundingGoalBdt > 0 ? (
-								<View className="gap-2 border-t border-border pt-4">
-									<AppText variant="callout" className="font-sans-semibold">
-										{t.community.ngo.pledgeTitle}
-									</AppText>
-									<AppText variant="caption" tone="muted">
-										{t.community.ngo.pledgeHint}
-									</AppText>
-									<View className="flex-row flex-wrap gap-2">
-										{DEMO_PLEDGE_AMOUNTS.map((amount) => (
-											<Button
-												key={amount}
-												size="compact"
-												tone="secondary"
-												icon="heart-outline"
-												label={t.community.ngo.pledgeAmount(amount)}
-												loading={pending.pledge}
-												onPress={() => pledgeFunding(post.id, amount)}
-											/>
-										))}
-									</View>
-								</View>
-							) : null}
 						</Card>
 					) : null}
 
@@ -160,27 +126,25 @@ const CommunityPostDetailScreen = () => {
 									const canDeleteComment = username === comment.author || isAdmin;
 									return (
 										<View key={comment.id} className="gap-1 rounded-2xl bg-well p-3.5">
-											<View className="flex-row items-center justify-between gap-2">
-												<AppText variant="caption" className="font-sans-semibold">
+											<View className="flex-row items-center gap-2">
+												<AppText variant="caption" className="flex-1 font-sans-semibold">
 													{comment.author}
 												</AppText>
 												<AppText variant="label" tone="subtle">
 													{t.day(comment.createdAt)}
 												</AppText>
+												{canDeleteComment ? (
+													<IconButton
+														icon="trash-outline"
+														accessibilityLabel={t.community.comments.delete}
+														disabled={pending.deleteComment}
+														onPress={() => deleteComment(post.id, comment.id)}
+													/>
+												) : null}
 											</View>
 											<AppText variant="callout" tone="muted">
 												{comment.body}
 											</AppText>
-											{canDeleteComment ? (
-												<Button
-													size="compact"
-													tone="ghost"
-													icon="trash-outline"
-													label={t.community.comments.delete}
-													loading={pending.deleteComment}
-													onPress={() => deleteComment(post.id, comment.id)}
-												/>
-											) : null}
 										</View>
 									);
 								})}
@@ -190,7 +154,7 @@ const CommunityPostDetailScreen = () => {
 						{username ? (
 							<View className="gap-3 border-t border-border pt-3">
 								<TextField
-									label={t.community.comments.title}
+									label={t.community.comments.yours}
 									icon="chatbubble-ellipses-outline"
 									value={reply}
 									onChangeText={setReply}

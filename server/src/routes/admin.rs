@@ -432,6 +432,7 @@ pub async fn trigger_backup(
     State(state): State<AppState>,
     AdminUser(admin): AdminUser,
 ) -> Result<Json<BackupResultDto>, AppError> {
+    state.backup_cooldown.begin("manual")?;
     let (filename, size_bytes) = run_hot_backup(&state.db, &state.config.db_path, "manual").await?;
     record_admin_audit(
         &state.db,

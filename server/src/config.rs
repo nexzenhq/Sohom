@@ -9,7 +9,11 @@ pub struct Config {
     /// Server-only salt mixed into deterministic coordinate fuzzing so strangers
     /// cannot reverse-engineer exact pickup spots from listing IDs.
     pub privacy_salt: String,
+    /// Browser origins allowed by CORS, comma separated. Empty blocks them all; the
+    /// phone app is not a browser, so it never needs this.
     pub allowed_origins: String,
+    /// Only for servers behind Cloudflare Tunnel. Anywhere else a client can forge the header.
+    pub trust_cf_header: bool,
     pub public_base_url: Option<String>,
 }
 
@@ -29,10 +33,18 @@ impl Config {
             env::var("SOHOM_AVATAR_DIR").unwrap_or_else(|_| "/mnt/ssd/sohom/avatars".into()),
         );
         let privacy_salt = env::var("SOHOM_PRIVACY_SALT")
-            .ok()
-            .filter(|s| !s.trim().is_empty())
-            .unwrap_or_else(|| "sohom-default-dev-salt-change-in-env".into());
-        let allowed_origins = env::var("SOHOM_ALLOWED_ORIGINS").unwrap_or_else(|_| "*".into());
+            .unwrap_or_default()
+            .trim()
+            .to_string();
+        // A guessable salt would let anyone undo the blur on pickup spots.
+        if privacy_salt.len() < 32 && !cfg!(debug_assertions) {
+            return Err(
+                "SOHOM_PRIVACY_SALT must be at least 32 characters. Generate one with: openssl rand -hex 32"
+                    .into(),
+            );
+        }
+        let allowed_origins = env::var("SOHOM_ALLOWED_ORIGINS").unwrap_or_default();
+        let trust_cf_header = env::var("SOHOM_TRUST_CF_HEADER").is_ok_and(|v| v.trim() == "true");
         let public_base_url = env::var("SOHOM_PUBLIC_BASE_URL")
             .ok()
             .map(|s| s.trim().trim_end_matches('/').to_string())
@@ -44,6 +56,7 @@ impl Config {
             avatar_dir,
             privacy_salt,
             allowed_origins,
+            trust_cf_header,
             public_base_url,
         })
     }

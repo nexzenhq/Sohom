@@ -2,34 +2,59 @@
 @import "uniwind";
 
 /*
- * Design tokens. The app is dark-only for now, so colors live in a plain @theme block.
- * To add a light theme later, move them into `@layer theme { :root { @variant light/dark } }`.
+ * Design tokens: neutral surfaces, with Sohom's forest green (#235347 / #8EB69B) kept
+ * for actions, selected states and highlights.
  * JS-side copies (gradients, Leaflet, navigation theme) live in src/lib/design-tokens.ts.
  */
+@layer theme {
+	:root {
+		@variant light {
+			--color-screen: #f5f6f3;
+			--color-card: #ffffff;
+			--color-raised: #e9ece7;
+			--color-well: #f1f3ef;
+			--color-border: #051f2014;
+			--color-border-strong: #051f202b;
+
+			--color-foreground: #051f20;
+			--color-muted: #4f5c57;
+			--color-subtle: #66726c;
+
+			/* Accent: overridden per role with <RoleScope>. */
+			--color-accent: #235347;
+			--color-accent-foreground: #ffffff;
+
+			--color-success: #166534;
+			--color-warning: #b45309;
+			--color-danger: #dc2626;
+			--color-info: #0369a1;
+		}
+
+		@variant dark {
+			--color-screen: #0f1312;
+			--color-card: #191e1c;
+			--color-raised: #272e2b;
+			--color-well: #121716;
+			--color-border: #ffffff1a;
+			--color-border-strong: #ffffff33;
+
+			--color-foreground: #f0f3f1;
+			--color-muted: #a7b1ac;
+			--color-subtle: #84908a;
+
+			/* Accent: overridden per role with <RoleScope>. */
+			--color-accent: #8eb69b;
+			--color-accent-foreground: #051f20;
+
+			--color-success: #52c98a;
+			--color-warning: #fbbf24;
+			--color-danger: #f87171;
+			--color-info: #60a5fa;
+		}
+	}
+}
+
 @theme {
-	/* Surfaces: near-black with a slight green tint, from the logo gradient. */
-	--color-screen: #090e0c;
-	--color-card: #131a17;
-	--color-raised: #1c2521;
-	--color-well: #0d1311;
-	--color-border: #ffffff14;
-	--color-border-strong: #ffffff29;
-
-	/* Text */
-	--color-foreground: #f1f7f4;
-	--color-muted: #9fb0a8;
-	--color-subtle: #66766f;
-
-	/* Accent: overridden per role with <RoleScope>. Default must match ROLE_THEMES.none.accent */
-	--color-accent: #28dda5;
-	--color-accent-foreground: #06130e;
-
-	/* Status */
-	--color-success: #4dc973;
-	--color-warning: #fbbf24;
-	--color-danger: #f87171;
-	--color-info: #60a5fa;
-
 	/* Inter, loaded with useFonts in app/_layout.tsx. One family per weight (RN has no fallbacks). */
 	--font-sans: "Inter_400Regular";
 	--font-sans-medium: "Inter_500Medium";

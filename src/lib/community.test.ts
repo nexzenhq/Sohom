@@ -3,7 +3,6 @@ import { describe, expect, it } from "bun:test";
 import {
 	countRsvps,
 	filterPosts,
-	fundingProgressPct,
 	parsePartnerOrgs,
 	safeExternalUrl,
 	supportsRsvp,
@@ -35,24 +34,17 @@ describe("community helpers", () => {
 	it("counts interested and willing RSVPs and looks up the active user", () => {
 		const post = samplePost({
 			rsvps: [
-				{ username: "raian", status: "willing", updatedAt: 1 },
+				{ username: "mitu", status: "willing", updatedAt: 1 },
 				{ username: "tania", status: "interested", updatedAt: 2 },
 				{ username: "karim", status: "willing", updatedAt: 3 },
 			],
 		});
 
 		expect(countRsvps(post)).toEqual({ interested: 1, willing: 2, total: 3 });
-		expect(userRsvpStatus(post, "raian")).toBe("willing");
+		expect(userRsvpStatus(post, "mitu")).toBe("willing");
 		expect(userRsvpStatus(post, "tania")).toBe("interested");
 		expect(userRsvpStatus(post, "stranger")).toBeNull();
 		expect(userRsvpStatus(post, null)).toBeNull();
-	});
-
-	it("clamps funding progress between 0 and 100", () => {
-		expect(fundingProgressPct(0, 50_000)).toBe(0);
-		expect(fundingProgressPct(12_500, 50_000)).toBe(25);
-		expect(fundingProgressPct(75_000, 50_000)).toBe(100);
-		expect(fundingProgressPct(500, 0)).toBe(0);
 	});
 
 	it("filters posts by kind", () => {

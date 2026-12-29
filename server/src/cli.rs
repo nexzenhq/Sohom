@@ -4,7 +4,7 @@ use sqlx::FromRow;
 use uuid::Uuid;
 
 use crate::{
-    auth::{hash_password, record_admin_audit},
+    auth::{hash_password, record_admin_audit, MIN_PASSWORD_CHARS},
     config::Config,
     db,
     models::now_ms,
@@ -38,8 +38,10 @@ fn read_password_stdin() -> Result<String, String> {
         .read_to_string(&mut buf)
         .map_err(|e| format!("failed reading password from stdin: {e}"))?;
     let trimmed = buf.trim().to_string();
-    if trimmed.chars().count() < 4 {
-        return Err("password must be at least 4 characters".into());
+    if trimmed.chars().count() < MIN_PASSWORD_CHARS {
+        return Err(format!(
+            "password must be at least {MIN_PASSWORD_CHARS} characters"
+        ));
     }
     Ok(trimmed)
 }

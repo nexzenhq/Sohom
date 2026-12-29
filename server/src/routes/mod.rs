@@ -30,35 +30,45 @@ use tracing::Level;
 
 use crate::AppState;
 
-/// Extracts client IP safely behind Cloudflare Tunnel, reverse proxies, or direct LAN.
+/// Finds the client IP without trusting anything the client can forge.
 #[derive(Clone, Copy, Debug)]
-struct ProxyAwareIpExtractor;
+struct ClientIpExtractor {
+    trust_cf_header: bool,
+}
 
-impl KeyExtractor for ProxyAwareIpExtractor {
+/// One IPv6 customer controls a whole /64, so it counts as a single client.
+fn client_key(ip: IpAddr) -> IpAddr {
+    match ip.to_canonical() {
+        IpAddr::V6(v6) => IpAddr::V6((u128::from(v6) & (u128::MAX << 64)).into()),
+        v4 => v4,
+    }
+}
+
+impl KeyExtractor for ClientIpExtractor {
     type Key = IpAddr;
 
     fn extract<T>(&self, req: &Request<T>) -> Result<Self::Key, GovernorError> {
-        if let Some(ip) = req
-            .headers()
-            .get("cf-connecting-ip")
-            .and_then(|v| v.to_str().ok())
-            .and_then(|s| s.trim().parse::<IpAddr>().ok())
-        {
-            return Ok(ip);
+        let peer = req
+            .extensions()
+            .get::<ConnectInfo<SocketAddr>>()
+            .map_or(IpAddr::V4(Ipv4Addr::LOCALHOST), |ConnectInfo(addr)| {
+                addr.ip()
+            });
+        // Headers count only when they come from the proxy on this machine.
+        if !peer.to_canonical().is_loopback() {
+            return Ok(client_key(peer));
         }
-        if let Some(ip) = req
-            .headers()
-            .get("x-forwarded-for")
-            .and_then(|v| v.to_str().ok())
-            .and_then(|s| s.split(',').next())
-            .and_then(|s| s.trim().parse::<IpAddr>().ok())
-        {
-            return Ok(ip);
-        }
-        if let Some(ConnectInfo(addr)) = req.extensions().get::<ConnectInfo<SocketAddr>>() {
-            return Ok(addr.ip());
-        }
-        Ok(IpAddr::V4(Ipv4Addr::LOCALHOST))
+        let header_ip = |name: &str| {
+            // The proxy appends, so the last address is the one it saw itself.
+            let value = req.headers().get_all(name).iter().next_back()?;
+            value.to_str().ok()?.rsplit(',').next()?.trim().parse().ok()
+        };
+        let forwarded = self
+            .trust_cf_header
+            .then(|| header_ip("cf-connecting-ip"))
+            .flatten()
+            .or_else(|| header_ip("x-forwarded-for"));
+        Ok(client_key(forwarded.unwrap_or(peer)))
     }
 }
 
@@ -94,7 +104,7 @@ fn build_cors(allowed: &str) -> CorsLayer {
         Method::OPTIONS,
     ];
     let trimmed = allowed.trim();
-    if trimmed == "*" || trimmed.is_empty() {
+    if trimmed == "*" {
         CorsLayer::new()
             .allow_origin(Any)
             .allow_methods(methods)
@@ -102,6 +112,7 @@ fn build_cors(allowed: &str) -> CorsLayer {
     } else {
         let origins: Vec<HeaderValue> = trimmed
             .split(',')
+            .filter(|o| !o.trim().is_empty())
             .filter_map(|o| HeaderValue::from_str(o.trim()).ok())
             .collect();
         CorsLayer::new()
@@ -114,21 +125,39 @@ fn build_cors(allowed: &str) -> CorsLayer {
 pub fn build_router(state: AppState) -> Router {
     let cors = build_cors(&state.config.allowed_origins);
 
+    let key_extractor = ClientIpExtractor {
+        trust_cf_header: state.config.trust_cf_header,
+    };
+
     // Replenish 1 token every 40ms (25 req/s sustained) with 120-request burst.
     let governor_conf = Arc::new(
         GovernorConfigBuilder::default()
-            .key_extractor(ProxyAwareIpExtractor)
+            .key_extractor(key_extractor)
             .per_millisecond(40)
             .burst_size(120)
             .finish()
             .expect("valid governor config"),
     );
 
+    // Passwords are slow to check and worth guessing: 5 tries a minute per IP. The burst
+    // of 10 leaves room for people sharing one mobile network address.
+    let auth_governor_conf = Arc::new(
+        GovernorConfigBuilder::default()
+            .key_extractor(key_extractor)
+            .per_second(12)
+            .burst_size(10)
+            .finish()
+            .expect("valid auth governor config"),
+    );
+    let sign_in_routes = Router::new()
+        .route("/v1/auth/register", post(auth::register))
+        .route("/v1/auth/login", post(auth::login))
+        .route_layer(GovernorLayer::new(auth_governor_conf));
+
     Router::new()
         .route("/health", get(health))
         // Auth & avatars
-        .route("/v1/auth/register", post(auth::register))
-        .route("/v1/auth/login", post(auth::login))
+        .merge(sign_in_routes)
         .route("/v1/auth/me", get(auth::me))
         .route("/v1/auth/profile", patch(auth::update_profile))
         .route("/v1/auth/logout", post(auth::logout))
@@ -180,7 +209,6 @@ pub fn build_router(state: AppState) -> Router {
             "/v1/community/posts/{id}/partners",
             post(community::toggle_partner_org),
         )
-        .route("/v1/community/posts/{id}/pledge", post(community::pledge_funding))
         // Admin-only elevated routes
         .route("/v1/admin/overview", get(admin::overview))
         .route("/v1/admin/users", get(admin::list_users))

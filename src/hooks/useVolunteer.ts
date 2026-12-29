@@ -1,9 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { useStrings } from "@/i18n";
-import { type CreateEventInput, volunteerRepository } from "@/services/volunteer";
+import {
+	type CreateEventInput,
+	type ShiftSignUpInput,
+	volunteerRepository,
+} from "@/services/volunteer";
 import { useNoticeStore } from "@/stores/notice-store";
-import { selectUsername, useSessionStore } from "@/stores/session-store";
 import type { VolunteerEvent } from "@/types/volunteer";
 
 const volunteerKey = ["volunteer"] as const;
@@ -13,7 +16,6 @@ const EMPTY_EVENTS: VolunteerEvent[] = [];
 export const useVolunteer = () => {
 	const queryClient = useQueryClient();
 	const t = useStrings();
-	const username = useSessionStore(selectUsername);
 	const showNotice = useNoticeStore((s) => s.showNotice);
 
 	const eventsQuery = useQuery({
@@ -39,8 +41,7 @@ export const useVolunteer = () => {
 
 	const deleteMutation = useMutation({
 		...defaults,
-		mutationFn: ({ id, organizer }: { id: string; organizer: string }) =>
-			volunteerRepository.deleteEvent(id, organizer),
+		mutationFn: volunteerRepository.deleteEvent,
 		onSuccess: (deleted) => {
 			if (deleted) showNotice("info", t.notice.eventDeleted);
 		},
@@ -48,8 +49,7 @@ export const useVolunteer = () => {
 
 	const signUpMutation = useMutation({
 		...defaults,
-		mutationFn: (ids: { eventId: string; shiftId: string; username: string }) =>
-			volunteerRepository.signUp(ids.eventId, ids.shiftId, ids.username),
+		mutationFn: volunteerRepository.signUp,
 		onSuccess: (ok) =>
 			ok
 				? showNotice("success", t.notice.signedUp)
@@ -58,8 +58,8 @@ export const useVolunteer = () => {
 
 	const leaveMutation = useMutation({
 		...defaults,
-		mutationFn: (ids: { eventId: string; shiftId: string; username: string }) =>
-			volunteerRepository.leaveShift(ids.eventId, ids.shiftId, ids.username),
+		mutationFn: (ids: { eventId: string; shiftId: string }) =>
+			volunteerRepository.leaveShift(ids.eventId, ids.shiftId),
 		onSuccess: (ok) => {
 			if (ok) showNotice("info", t.notice.leftShift);
 		},
@@ -68,24 +68,20 @@ export const useVolunteer = () => {
 	return {
 		events: eventsQuery.data ?? EMPTY_EVENTS,
 		isLoading: eventsQuery.isLoading,
+		loadFailed: eventsQuery.isLoadingError,
+		refresh: () => queryClient.invalidateQueries({ queryKey: volunteerKey }),
 		pending: {
 			create: createMutation.isPending,
 			delete: deleteMutation.isPending,
 			signUp: signUpMutation.isPending,
 			leave: leaveMutation.isPending,
 		},
-		createEvent: (input: Omit<CreateEventInput, "organizer">, onDone?: () => void) => {
-			if (!username) return;
-			createMutation.mutate({ ...input, organizer: username }, { onSuccess: onDone });
-		},
-		deleteEvent: (id: string) => {
-			if (username) deleteMutation.mutate({ id, organizer: username });
-		},
-		signUp: (eventId: string, shiftId: string) => {
-			if (username) signUpMutation.mutate({ eventId, shiftId, username });
-		},
-		leaveShift: (eventId: string, shiftId: string) => {
-			if (username) leaveMutation.mutate({ eventId, shiftId, username });
-		},
+		createEvent: (input: CreateEventInput, onDone?: () => void) =>
+			createMutation.mutate(input, { onSuccess: onDone }),
+		deleteEvent: (id: string) => deleteMutation.mutate(id),
+		signUp: (input: ShiftSignUpInput, onDone?: () => void) =>
+			signUpMutation.mutate(input, { onSuccess: onDone }),
+		leaveShift: (eventId: string, shiftId: string) =>
+			leaveMutation.mutate({ eventId, shiftId }),
 	};
 };

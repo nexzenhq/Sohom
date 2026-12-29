@@ -59,6 +59,14 @@ impl AppError {
         }
     }
 
+    pub fn too_many_attempts() -> Self {
+        Self {
+            status: StatusCode::TOO_MANY_REQUESTS,
+            code: "tooManyAttempts".into(),
+            message: "Too many attempts. Wait a few minutes and try again".into(),
+        }
+    }
+
     pub fn internal(err: impl std::fmt::Display) -> Self {
         tracing::error!("internal error: {err}");
         Self {

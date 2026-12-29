@@ -13,10 +13,10 @@ export interface HeroProps {
 	className?: string;
 }
 
-/** Big two-line greeting over the role glow. */
+/** Compact two-line greeting over the role glow. */
 export const Hero = ({ lead, highlight, line, subtitle, className }: HeroProps) => {
 	return (
-		<View className={cn("gap-2.5 pt-4 pb-3", className)}>
+		<View className={cn("gap-1.5 pt-2 pb-1", className)}>
 			<AppText variant="display">
 				{lead}{" "}
 				<AppText variant="display" tone="accent">
@@ -26,7 +26,7 @@ export const Hero = ({ lead, highlight, line, subtitle, className }: HeroProps) 
 				{line}
 			</AppText>
 			{subtitle ? (
-				<AppText variant="body" tone="muted" className="max-w-[320px]">
+				<AppText variant="callout" tone="muted" className="max-w-[340px]">
 					{subtitle}
 				</AppText>
 			) : null}

@@ -14,15 +14,27 @@ import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { StatRow } from "@/components/ui/StatRow";
 import { useStrings } from "@/i18n";
 import { adminApi } from "@/services/admin";
-import { isRemoteApiEnabled } from "@/services/api";
 import { useNoticeStore } from "@/stores/notice-store";
 import {
 	selectAdminActive,
 	selectUsername,
 	useSessionStore,
 } from "@/stores/session-store";
+import type { ListingStatus } from "@/types/food";
 
 type AdminTab = "overview" | "users" | "listings" | "audit";
+
+const formatListingStatus = (status: string, labels: Record<ListingStatus, string>) => {
+	switch (status) {
+		case "active":
+		case "paused":
+		case "claimed":
+		case "expired":
+			return labels[status];
+		default:
+			return status;
+	}
+};
 
 const adminKeys = {
 	all: ["admin"] as const,
@@ -46,7 +58,7 @@ const AdminScreen = () => {
 	const [tab, setTab] = useState<AdminTab>("overview");
 	const [refreshing, setRefreshing] = useState(false);
 
-	const enabled = isAdmin && isRemoteApiEnabled;
+	const enabled = isAdmin;
 
 	const overviewQuery = useQuery({
 		queryKey: adminKeys.overview,
@@ -331,7 +343,10 @@ const AdminScreen = () => {
 									<AppText variant="headline" className="flex-1">
 										{item.title}
 									</AppText>
-									<Badge label={item.status} tone="neutral" />
+									<Badge
+										label={formatListingStatus(item.status, t.status)}
+										tone="neutral"
+									/>
 								</View>
 								<AppText variant="caption" tone="muted">
 									{[

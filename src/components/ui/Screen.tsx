@@ -9,29 +9,37 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ScopedVariables } from "uniwind";
 
-import { COLORS, ROLE_THEMES, type RoleKey } from "@/lib/design-tokens";
+import { getColors, getRoleTheme, type RoleKey, useThemeMode } from "@/lib/design-tokens";
 
-import { AmbientBubbles } from "./AmbientBubbles";
 import { LinearGradient } from "./styled";
 
-/** Sets `--color-accent` for everything inside to the role's color. */
+/** Sets `--color-accent` and `--color-accent-foreground` for everything inside to the role's color. */
 export const RoleScope = ({ role, children }: { role: RoleKey; children: ReactNode }) => {
+	const mode = useThemeMode();
+	const theme = getRoleTheme(role, mode);
 	return (
-		<ScopedVariables variables={{ "--color-accent": ROLE_THEMES[role].accent }}>
+		<ScopedVariables
+			variables={{
+				"--color-accent": theme.accent,
+				"--color-accent-foreground": theme.accentForeground,
+			}}
+		>
 			{children}
 		</ScopedVariables>
 	);
 };
 
-/** The role-colored glow that fades into the dark screen. */
+/** The role-colored glow that fades into the screen background. */
 export const RoleGlow = ({ role }: { role: RoleKey }) => {
-	const [top, middle] = ROLE_THEMES[role].glow;
+	const mode = useThemeMode();
+	const [top, middle] = getRoleTheme(role, mode).glow;
+	const colors = getColors(mode);
 	return (
 		<LinearGradient
 			pointerEvents="none"
-			colors={[top, middle, `${COLORS.screen}00`]}
+			colors={[top, middle, `${colors.screen}00`]}
 			locations={[0, 0.42, 1]}
-			className="absolute inset-x-0 top-0 h-[520px]"
+			className="absolute inset-x-0 top-0 h-[440px]"
 		/>
 	);
 };
@@ -42,24 +50,33 @@ export interface ScreenProps {
 	/** Enables pull to refresh. */
 	onRefresh?: () => void;
 	refreshing?: boolean;
+	/** Tab screens sit above the bottom tab bar, which already handles the bottom safe inset. */
+	inTab?: boolean;
 }
 
 /**
  * Standard screen shell: role accent + glow, safe area, keyboard avoidance and a scroll view.
- * Children are stacked with a consistent gap.
+ * Children are stacked with a consistent gap, and fade out before they reach the status bar.
  */
 export const Screen = ({
 	role,
 	children,
 	onRefresh,
 	refreshing = false,
+	inTab = false,
 }: ScreenProps) => {
 	const insets = useSafeAreaInsets();
+	const mode = useThemeMode();
+	const colors = getColors(mode);
+	const {
+		accent,
+		glow: [glowTop],
+	} = getRoleTheme(role, mode);
+
 	return (
 		<RoleScope role={role}>
 			<View className="flex-1 bg-screen">
 				<RoleGlow role={role} />
-				<AmbientBubbles role={role} />
 				<KeyboardAvoidingView
 					behavior={Platform.OS === "ios" ? "padding" : undefined}
 					className="flex-1"
@@ -72,21 +89,30 @@ export const Screen = ({
 								<RefreshControl
 									refreshing={refreshing}
 									onRefresh={onRefresh}
-									tintColor={ROLE_THEMES[role].accent}
-									colors={[ROLE_THEMES[role].accent]}
-									progressBackgroundColor={COLORS.card}
+									tintColor={accent}
+									colors={[accent]}
+									progressBackgroundColor={colors.card}
 								/>
 							) : undefined
 						}
-						contentContainerClassName="w-full max-w-[800px] grow gap-4 self-center px-5"
+						contentContainerClassName="w-full max-w-[800px] grow gap-3.5 self-center px-5"
 						contentContainerStyle={{
 							paddingTop: insets.top + 8,
-							paddingBottom: insets.bottom + 24,
+							paddingBottom: inTab
+								? Math.max(insets.bottom, 12) + 84
+								: insets.bottom + 24,
 						}}
 					>
 						{children}
 					</ScrollView>
 				</KeyboardAvoidingView>
+				<LinearGradient
+					pointerEvents="none"
+					colors={[glowTop, glowTop, `${glowTop}00`]}
+					locations={[0, 0.5, 1]}
+					className="absolute inset-x-0 top-0"
+					style={{ height: insets.top + 6 }}
+				/>
 			</View>
 		</RoleScope>
 	);

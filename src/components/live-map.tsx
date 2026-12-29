@@ -12,7 +12,9 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { WebView, WebViewMessageEvent, WebViewProps } from "react-native-webview";
 
 import { BroadcastActions } from "@/components/broadcast-actions";
-import { ListingCard } from "@/components/listing-card";
+import { ExploreViewToggle } from "@/components/explore-controls";
+import { ConfirmPickupButton, ListingCard } from "@/components/listing-card";
+import { LocationPrompt } from "@/components/location-prompt";
 import { AppText } from "@/components/ui/AppText";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
@@ -22,10 +24,16 @@ import { RoleScope } from "@/components/ui/Screen";
 import { SwipeSheet } from "@/components/ui/SwipeSheet";
 import { RADIUS_OPTIONS_KM, useListings } from "@/hooks/useListings";
 import { useStrings } from "@/i18n";
-import { COLORS, ROLE_THEMES, roleKey } from "@/lib/design-tokens";
 import { cn } from "@/lib/cn";
+import {
+	getColors,
+	getRoleTheme,
+	roleKey,
+	type ThemeMode,
+	useThemeMode,
+} from "@/lib/design-tokens";
 import { APPROX_RADIUS_M, canSeeExactSpot, displayLocation } from "@/lib/listing-display";
-import { useLocationStore } from "@/stores/location-store";
+import { selectNeedsLocation, useLocationStore } from "@/stores/location-store";
 import { usePreferencesStore } from "@/stores/preferences-store";
 import { selectUsername, useSessionStore } from "@/stores/session-store";
 import type { FoodListing, FoodRole } from "@/types/food";
@@ -42,15 +50,19 @@ const DEFAULT_LAT = 23.8103;
 const DEFAULT_LNG = 90.4125;
 const SYNC_THROTTLE_MS = 1200;
 
-/** Pin colors used inside the Leaflet page. */
-const PIN_COLORS = {
-	looking: ROLE_THEMES.looking.accent,
-	serving: ROLE_THEMES.serving.accent,
-	none: ROLE_THEMES.none.accent,
-	paused: COLORS.paused,
-};
+const buildLeafletHtml = (initialLat: number, initialLng: number, mode: ThemeMode) => {
+	const colors = getColors(mode);
+	const pinColors = {
+		looking: getRoleTheme("looking", mode).accent,
+		serving: getRoleTheme("serving", mode).accent,
+		none: getRoleTheme("none", mode).accent,
+		paused: colors.paused,
+	};
+	const tileFilter =
+		mode === "dark"
+			? "filter: invert(1) hue-rotate(180deg) brightness(0.82) contrast(0.92) saturate(0.55);"
+			: "filter: saturate(0.88) contrast(1.02);";
 
-const buildLeafletHtml = (initialLat: number, initialLng: number) => {
 	return `<!DOCTYPE html>
 <html>
 <head>
@@ -62,19 +74,18 @@ const buildLeafletHtml = (initialLat: number, initialLng: number) => {
       padding: 0;
       width: 100%;
       height: 100%;
-      background: ${COLORS.screen};
+      background: ${colors.screen};
     }
-    /* Darken the OSM tiles so the map matches the app's dark UI. */
     .leaflet-tile-pane {
-      filter: invert(1) hue-rotate(180deg) brightness(0.85) contrast(0.9) saturate(0.6);
+      ${tileFilter}
     }
     .leaflet-control-attribution {
       font-size: 10px !important;
-      background: ${COLORS.screen}b8 !important;
-      color: ${COLORS.muted} !important;
+      background: ${colors.card}d8 !important;
+      color: ${colors.muted} !important;
     }
     .leaflet-control-attribution a {
-      color: ${COLORS.foreground} !important;
+      color: ${colors.foreground} !important;
     }
   </style>
 </head>
@@ -82,7 +93,7 @@ const buildLeafletHtml = (initialLat: number, initialLng: number) => {
   <div id="map"></div>
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script>
-    var PIN_COLORS = ${JSON.stringify(PIN_COLORS)};
+    var PIN_COLORS = ${JSON.stringify(pinColors)};
     var APPROX_RADIUS_M = ${APPROX_RADIUS_M};
     var map = L.map('map', { zoomControl: false }).setView([${initialLat}, ${initialLng}], 15);
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
@@ -100,9 +111,19 @@ const buildLeafletHtml = (initialLat: number, initialLng: number) => {
       var half = Math.round(s / 2);
       return L.divIcon({
         className: 'custom-pin',
-        html: '<div style="width:' + s + 'px;height:' + s + 'px;border-radius:50%;background:' + color + ';border:3px solid ${COLORS.foreground};box-shadow:0 2px 8px ${COLORS.pinShadow};"></div>',
+        html: '<div style="width:' + s + 'px;height:' + s + 'px;border-radius:50%;background:' + color + ';border:3px solid ${colors.card};box-shadow:0 2px 8px ${colors.pinShadow};"></div>',
         iconSize: [s, s],
         iconAnchor: [half, half]
+      });
+    }
+
+    // A plate with a fork and knife, so meals never look like the "you" dot.
+    function createMealPin(color) {
+      return L.divIcon({
+        className: 'custom-pin',
+        html: '<div style="width:32px;height:32px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;border-radius:50%;background:' + color + ';border:3px solid ${colors.card};box-shadow:0 2px 8px ${colors.pinShadow};"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="${colors.card}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 3v5a3 3 0 0 0 6 0V3M7 3v18M19 21v-7h-3V8c0-3 1.5-5 3-5z"/></svg></div>',
+        iconSize: [32, 32],
+        iconAnchor: [16, 16]
       });
     }
 
@@ -158,7 +179,7 @@ const buildLeafletHtml = (initialLat: number, initialLng: number) => {
           area.on('click', select);
           spotMarkers.push(area);
         }
-        var m = L.marker(at, { icon: createPin(pinColor, 16) }).addTo(map);
+        var m = L.marker(at, { icon: createMealPin(pinColor) }).addTo(map);
         m.on('click', select);
         spotMarkers.push(m);
       });
@@ -182,7 +203,9 @@ export interface LiveMapViewProps {
 	/** Already filtered listings to pin. */
 	listings: FoodListing[];
 	initialListingId?: string;
-	/** View toggle and filters, shown under the status bar. */
+	/** Changes on explicit navigation from Home so stale selection sheets dismiss. */
+	resetKey?: string;
+	/** Filter chips and offline hint, shown under the status bar. */
 	controls: ReactNode;
 }
 
@@ -191,11 +214,14 @@ export const LiveMapView = ({
 	role: activeRole,
 	listings,
 	initialListingId,
+	resetKey,
 	controls,
 }: LiveMapViewProps) => {
 	const router = useRouter();
 	const insets = useSafeAreaInsets();
 	const t = useStrings();
+	const mode = useThemeMode();
+	const colors = getColors(mode);
 	const webViewRef = useRef<WebViewHandle | null>(null);
 	const username = useSessionStore(selectUsername);
 	const perfMonitorPref = usePreferencesStore((s) => s.devPerfMonitorEnabled);
@@ -210,6 +236,7 @@ export const LiveMapView = ({
 		extendBroadcast,
 		renewBroadcast,
 		togglePauseBroadcast,
+		expireBroadcastNow,
 	} = useListings();
 	const radiusChips = RADIUS_OPTIONS_KM.map((km) => ({ value: km, label: t.km(km) }));
 
@@ -221,12 +248,20 @@ export const LiveMapView = ({
 	const [syncCount, setSyncCount] = useState(0);
 	const [lastSyncAt, setLastSyncAt] = useState<number | null>(null);
 
-	// Re-sync local state when the route param or preference changes, during render
+	// Re-sync local state when the route param, role, or preference changes, during render
 	// rather than in an effect (https://react.dev/learn/you-might-not-need-an-effect).
 	const [prevInitialListingId, setPrevInitialListingId] = useState(initialListingId);
-	if (initialListingId !== prevInitialListingId) {
+	const [prevRole, setPrevRole] = useState(activeRole);
+	const [prevResetKey, setPrevResetKey] = useState(resetKey);
+	if (
+		initialListingId !== prevInitialListingId ||
+		activeRole !== prevRole ||
+		resetKey !== prevResetKey
+	) {
 		setPrevInitialListingId(initialListingId);
-		if (initialListingId) setSelectedListingId(initialListingId);
+		setPrevRole(activeRole);
+		setPrevResetKey(resetKey);
+		setSelectedListingId(initialListingId ?? null);
 	}
 
 	const [prevPerfPref, setPrevPerfPref] = useState(perfMonitorPref);
@@ -235,12 +270,18 @@ export const LiveMapView = ({
 		setShowPerfMonitor(perfMonitorPref);
 	}
 
+	const [prevMode, setPrevMode] = useState(mode);
+	if (mode !== prevMode) {
+		setPrevMode(mode);
+		setWebReady(false);
+	}
+
 	const lastSyncMsRef = useRef(0);
 	const pendingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
 	const htmlSource = useMemo(
-		() => ({ html: buildLeafletHtml(DEFAULT_LAT, DEFAULT_LNG) }),
-		[],
+		() => ({ html: buildLeafletHtml(DEFAULT_LAT, DEFAULT_LNG, mode) }),
+		[mode],
 	);
 
 	const selectedListing: FoodListing | null = useMemo(
@@ -332,21 +373,22 @@ export const LiveMapView = ({
 	const openBroadcastForm = (id?: string) =>
 		router.push({ pathname: "/broadcast", params: id ? { id } : {} });
 
-	const permissionDenied = location.permission === "denied";
-	const status = permissionDenied
+	const needsLocation = selectNeedsLocation(location);
+	const status = needsLocation
 		? { label: t.map.locationOff, dot: "bg-danger" }
-		: location.isStale
-			? { label: t.map.weakGps, dot: "bg-warning" }
-			: location.isLoading
-				? { label: t.map.finding, dot: "bg-subtle" }
-				: { label: t.map.live, dot: "bg-success" };
-	const showServingControls = !selectedListing && activeRole === "serving";
+		: location.isLoading
+			? { label: t.map.finding, dot: "bg-subtle" }
+			: { label: t.map.live, dot: "bg-success" };
+	const isHost = activeRole === "serving";
+	const activeSheetListing = isHost ? null : selectedListing;
+	const showServingControls = isHost;
 
 	return (
 		<RoleScope role={roleKey(activeRole)}>
 			<View className="flex-1 bg-screen">
 				<View className="absolute inset-0">
 					<OsmWebView
+						key={mode}
 						ref={webViewRef}
 						source={htmlSource}
 						originWhitelist={["*"]}
@@ -354,19 +396,13 @@ export const LiveMapView = ({
 						domStorageEnabled
 						onLoadEnd={() => setWebReady(true)}
 						onMessage={handleWebMessage}
-						style={{ flex: 1, backgroundColor: COLORS.screen }}
+						style={{ flex: 1, backgroundColor: colors.screen }}
 					/>
 				</View>
 
-				{/* Top bar: back, live status, radius */}
+				{/* Top bar: live status, Map/List toggle, radius, and food filters */}
 				<View className="absolute inset-x-4 gap-2" style={{ top: insets.top + 8 }}>
 					<View className="flex-row items-center gap-2">
-						<IconButton
-							icon="chevron-back"
-							accessibilityLabel={t.common.goBack}
-							variant="card"
-							onPress={() => router.back()}
-						/>
 						<View className="min-h-11 flex-1 flex-row items-center gap-2.5 rounded-full border border-border bg-card px-4">
 							<View className={cn("size-2 rounded-full", status.dot)} />
 							<AppText
@@ -382,6 +418,7 @@ export const LiveMapView = ({
 								</AppText>
 							) : null}
 						</View>
+						<ExploreViewToggle />
 						{__DEV__ ? (
 							<IconButton
 								icon="speedometer-outline"
@@ -392,7 +429,7 @@ export const LiveMapView = ({
 						) : null}
 					</View>
 
-					{location.coords ? (
+					{!isHost && location.coords ? (
 						<View className="flex-row items-center gap-2 self-start rounded-full border border-border bg-card pr-4 pl-1.5">
 							<ChipGroup options={radiusChips} value={radiusKm} onChange={setRadiusKm} />
 							<AppText variant="caption" tone="muted">
@@ -410,27 +447,15 @@ export const LiveMapView = ({
 								{t.map.loading}
 							</AppText>
 						</Card>
-					) : permissionDenied ? (
-						<Card className="gap-3">
-							<AppText variant="headline">{t.map.locationOff}</AppText>
-							<AppText variant="caption" tone="muted">
-								{t.map.locationOffHint}
-							</AppText>
-							<Button
-								tone="primary"
-								icon="navigate"
-								label={t.map.allowLocation}
-								onPress={location.retry}
-							/>
-						</Card>
+					) : needsLocation ? (
+						<LocationPrompt />
 					) : null}
 
 					{__DEV__ && showPerfMonitor ? (
 						<View className="self-start rounded-2xl bg-card px-3 py-2">
 							<AppText variant="label" className="text-warning">
 								Syncs: {syncCount} · Last:{" "}
-								{lastSyncAt ? new Date(lastSyncAt).toLocaleTimeString() : "none"} · Stale:{" "}
-								{String(location.isStale)}
+								{lastSyncAt ? new Date(lastSyncAt).toLocaleTimeString() : "none"}
 							</AppText>
 						</View>
 					) : null}
@@ -440,7 +465,7 @@ export const LiveMapView = ({
 				<View
 					pointerEvents="box-none"
 					className="absolute inset-x-4 gap-3"
-					style={{ bottom: insets.bottom + 16 }}
+					style={{ bottom: Math.max(insets.bottom, 12) + 74 }}
 				>
 					<IconButton
 						icon="locate"
@@ -451,21 +476,21 @@ export const LiveMapView = ({
 						className="self-end"
 					/>
 
-					{selectedListing ? (
+					{activeSheetListing ? (
 						<SwipeSheet
-							key={selectedListing.id}
+							key={activeSheetListing.id}
 							handleLabel={t.map.swipeToClose}
 							onDismiss={() => setSelectedListingId(null)}
 						>
 							<ListingCard
-								listing={selectedListing}
+								listing={activeSheetListing}
 								onClose={() => setSelectedListingId(null)}
 							/>
 						</SwipeSheet>
 					) : null}
 
 					{showServingControls ? (
-						<Card className="gap-4">
+						<Card className="gap-3.5">
 							<View className="gap-1">
 								<AppText variant="headline">
 									{currentBroadcast ? currentBroadcast.title : t.map.shareHere}
@@ -481,25 +506,29 @@ export const LiveMapView = ({
 								</AppText>
 							</View>
 							{currentBroadcast ? (
-								<BroadcastActions
-									broadcast={currentBroadcast}
-									pending={pending}
-									onTogglePause={() =>
-										togglePauseBroadcast(
-											currentBroadcast.id,
-											currentBroadcast.status !== "paused",
-										)
-									}
-									onExtend={() => extendBroadcast(currentBroadcast.id)}
-									onEdit={() => openBroadcastForm(currentBroadcast.id)}
-									onRenew={() => renewBroadcast(currentBroadcast.id)}
-									onStartNew={() => openBroadcastForm()}
-								/>
+								<>
+									<BroadcastActions
+										broadcast={currentBroadcast}
+										pending={pending}
+										onTogglePause={() =>
+											togglePauseBroadcast(
+												currentBroadcast.id,
+												currentBroadcast.status !== "paused",
+											)
+										}
+										onExtend={() => extendBroadcast(currentBroadcast.id)}
+										onEdit={() => openBroadcastForm(currentBroadcast.id)}
+										onRenew={() => renewBroadcast(currentBroadcast.id)}
+										onEnd={() => expireBroadcastNow(currentBroadcast.id)}
+										onStartNew={() => openBroadcastForm()}
+									/>
+									<ConfirmPickupButton listing={currentBroadcast} />
+								</>
 							) : (
 								<Button
 									fullWidth
 									tone="primary"
-									icon="radio-outline"
+									icon="add"
 									label={t.map.startBroadcast}
 									onPress={() => openBroadcastForm()}
 								/>

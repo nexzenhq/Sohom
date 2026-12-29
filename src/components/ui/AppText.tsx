@@ -4,7 +4,7 @@ import { cn } from "@/lib/cn";
 
 /** Type scale: big airy display text, compact UI text. */
 const VARIANT_CLASSES = {
-	display: "text-[38px] leading-[44px] tracking-tight font-sans-medium",
+	display: "text-[32px] leading-[38px] tracking-tight font-sans-semibold",
 	title: "text-2xl leading-8 tracking-tight font-sans-semibold",
 	headline: "text-[17px] leading-6 font-sans-semibold",
 	body: "text-[15px] leading-[22px]",

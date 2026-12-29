@@ -1,23 +1,23 @@
 import * as Location from "expo-location";
+import { Linking } from "react-native";
 import { create } from "zustand";
 
 import { GeoPoint } from "@/types/food";
 
 export type LocationPermissionState = "undetermined" | "granted" | "denied";
 
-const STALE_THRESHOLD_MS = 20_000;
-const STALE_CHECK_MS = 5_000;
-
 interface LocationState {
 	permission: LocationPermissionState;
 	coords: GeoPoint | null;
 	accuracy: number | null;
-	isStale: boolean;
 	isLoading: boolean;
 	error: string | null;
-	lastUpdatedAt: number | null;
 	retry: () => Promise<void>;
 }
+
+/** No position and none on the way: the user has to allow location first. */
+export const selectNeedsLocation = (state: LocationState) =>
+	state.coords === null && !state.isLoading;
 
 /**
  * App-wide foreground GPS state. One watcher feeds every screen.
@@ -27,16 +27,17 @@ export const useLocationStore = create<LocationState>()(() => ({
 	permission: "undetermined",
 	coords: null,
 	accuracy: null,
-	isStale: false,
-	isLoading: true,
+	isLoading: false,
 	error: null,
-	lastUpdatedAt: null,
 	retry: async () => {
-		await fetchInitialPosition();
+		if (await fetchInitialPosition()) return;
+		// Once blocked, the system dialog no longer opens; only Settings can turn it back on.
+		const { granted, canAskAgain } = await Location.getForegroundPermissionsAsync();
+		if (!granted && !canAskAgain) await Linking.openSettings();
 	},
 }));
 
-const { setState, getState } = useLocationStore;
+const { setState } = useLocationStore;
 
 const applyFix = (loc: Location.LocationObject) => {
 	const now = Date.now();
@@ -48,8 +49,6 @@ const applyFix = (loc: Location.LocationObject) => {
 			timestamp: now,
 		},
 		accuracy: loc.coords.accuracy,
-		lastUpdatedAt: now,
-		isStale: false,
 		isLoading: false,
 		error: null,
 	});
@@ -57,7 +56,7 @@ const applyFix = (loc: Location.LocationObject) => {
 
 /** Requests permission and takes one fix. Resolves to whether permission was granted. */
 const fetchInitialPosition = async (): Promise<boolean> => {
-	setState({ isLoading: true, error: null });
+	setState((state) => ({ isLoading: state.coords === null, error: null }));
 	try {
 		const { status } = await Location.requestForegroundPermissionsAsync();
 		if (status !== "granted") {
@@ -111,16 +110,8 @@ export const startLocationTracking = () => {
 		}
 	})();
 
-	const staleTimer = setInterval(() => {
-		const { lastUpdatedAt, isStale } = getState();
-		if (!lastUpdatedAt) return;
-		const nextStale = Date.now() - lastUpdatedAt > STALE_THRESHOLD_MS;
-		if (nextStale !== isStale) setState({ isStale: nextStale });
-	}, STALE_CHECK_MS);
-
 	return () => {
 		active = false;
 		subscription?.remove();
-		clearInterval(staleTimer);
 	};
 };

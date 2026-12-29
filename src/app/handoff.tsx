@@ -17,8 +17,8 @@ import { TextField } from "@/components/ui/TextField";
 import { useListings } from "@/hooks/useListings";
 import { useStrings } from "@/i18n";
 import { decodePickupQr } from "@/lib/pickup-code";
-import { DEMO_SERVER_PINS, isDemoListing } from "@/services/demo-data";
 import { useNoticeStore } from "@/stores/notice-store";
+import type { FoodListing } from "@/types/food";
 
 /**
  * Server confirms a handoff: scan the claimer's QR or type their PIN.
@@ -38,9 +38,19 @@ const HandoffScreen = () => {
 
 	const listing = currentBroadcast?.id === id ? currentBroadcast : null;
 
+	/** Checks people in, then leaves once nobody is left to wait for. */
+	const checkIn = (meal: FoodListing, pins: string[]) => {
+		// The server hides PINs from the host, so this can only count.
+		const waiting = meal.claims.filter((claim) => claim.pickedUpAt === null).length;
+		confirmPickup(meal.id, pins, () => {
+			setPin("");
+			if (waiting <= pins.length) router.back();
+		});
+	};
+
 	const handleConfirmPin = () => {
 		if (!listing || pin.length !== 4) return;
-		confirmPickup(listing.id, [pin], () => setPin(""));
+		checkIn(listing, [pin]);
 	};
 
 	const handleScanned = ({ data }: BarcodeScanningResult) => {
@@ -50,7 +60,7 @@ const HandoffScreen = () => {
 		const code = decodePickupQr(data);
 		if (!code) showNotice("warning", t.notice.notSohomCode);
 		else if (code.listingId !== listing.id) showNotice("warning", t.notice.wrongMeal);
-		else confirmPickup(listing.id, code.pins);
+		else checkIn(listing, code.pins);
 	};
 
 	const handleStartScan = async () => {
@@ -86,12 +96,6 @@ const HandoffScreen = () => {
 				<>
 					<Card className="gap-4">
 						<AppText variant="headline">{listing.title}</AppText>
-						{isDemoListing(listing) ? (
-							<AppText variant="caption" tone="subtle">
-								{t.handoff.demoPins(DEMO_SERVER_PINS.join(" · "))}
-							</AppText>
-						) : null}
-
 						{scanning ? (
 							<View className="h-72 overflow-hidden rounded-3xl bg-well">
 								<CameraView

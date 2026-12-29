@@ -8,7 +8,7 @@ import { IconButton } from "@/components/ui/IconButton";
 import { Screen } from "@/components/ui/Screen";
 import { useListings } from "@/hooks/useListings";
 import { useStrings } from "@/i18n";
-import { COLORS } from "@/lib/design-tokens";
+import { getColors, useThemeMode } from "@/lib/design-tokens";
 import { waitingPins } from "@/lib/listing-display";
 import { encodePickupQr } from "@/lib/pickup-code";
 import { selectUsername, useSessionStore } from "@/stores/session-store";
@@ -23,6 +23,8 @@ const PickupCodeScreen = () => {
 	const { id } = useLocalSearchParams<{ id: string }>();
 	const router = useRouter();
 	const t = useStrings();
+	const mode = useThemeMode();
+	const colors = getColors(mode);
 	const username = useSessionStore(selectUsername);
 	const { myClaims } = useListings();
 
@@ -48,13 +50,13 @@ const PickupCodeScreen = () => {
 					<AppText variant="headline" className="text-center">
 						{listing.title}
 					</AppText>
-					{/* Dark on light with a quiet zone, so cheap cameras read it reliably. */}
-					<View className="rounded-3xl bg-foreground p-4">
+					{/* Dark on light with a quiet zone, so cheap cameras read it reliably in both themes. */}
+					<View className="rounded-3xl border border-border bg-card p-4 dark:bg-foreground">
 						<QRCode
 							value={encodePickupQr(listing.id, pins)}
 							size={QR_SIZE}
-							color={COLORS.screen}
-							backgroundColor={COLORS.foreground}
+							color={mode === "light" ? colors.foreground : colors.screen}
+							backgroundColor={mode === "light" ? colors.card : colors.foreground}
 						/>
 					</View>
 					<AppText variant="display" className="text-center tracking-widest">

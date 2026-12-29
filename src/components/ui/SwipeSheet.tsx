@@ -8,7 +8,7 @@ import Animated, {
 } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 
-import { motion, timing } from "@/lib/motion";
+import { timing, useMotion } from "@/lib/motion";
 
 /** Past this drag (pt) or fling speed (pt/s), letting go closes the sheet. */
 const CLOSE_DISTANCE = 110;
@@ -28,6 +28,7 @@ export interface SwipeSheetProps {
  */
 export const SwipeSheet = ({ children, onDismiss, handleLabel }: SwipeSheetProps) => {
 	const offset = useSharedValue(0);
+	const motion = useMotion();
 
 	const pan = usePanGesture({
 		activeOffsetY: 12,

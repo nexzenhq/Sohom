@@ -15,6 +15,10 @@ use uuid::Uuid;
 
 use crate::{error::AppError, models::now_ms};
 
+/// Shortest password accepted when one is set. Sign-in does not check it, so accounts
+/// with older, shorter passwords still work. The app checks the same number.
+pub const MIN_PASSWORD_CHARS: usize = 8;
+
 /// 30-day session lifetime in milliseconds.
 pub const SESSION_TTL_MS: i64 = 30 * 24 * 60 * 60 * 1000;
 
@@ -24,6 +28,7 @@ pub struct AuthUser {
     pub username: String,
     pub email: Option<String>,
     pub phone: Option<String>,
+    pub account_type: String,
     pub role: String,
     pub is_disabled: bool,
     pub created_at: i64,
@@ -50,6 +55,7 @@ struct SessionUserRow {
     username: String,
     email: Option<String>,
     phone: Option<String>,
+    account_type: String,
     role: String,
     is_disabled: i64,
     created_at: i64,
@@ -132,7 +138,7 @@ fn extract_bearer(parts: &Parts) -> Option<&str> {
 async fn lookup_user(pool: &SqlitePool, raw_token: &str) -> Result<Option<AuthUser>, AppError> {
     let token_hash = hash_token(raw_token);
     let row = sqlx::query_as::<_, SessionUserRow>(
-        "SELECT u.id, u.username, u.email, u.phone, u.role, u.is_disabled, u.created_at, u.avatar_file, s.expires_at
+        "SELECT u.id, u.username, u.email, u.phone, u.account_type, u.role, u.is_disabled, u.created_at, u.avatar_file, s.expires_at
          FROM sessions s
          INNER JOIN users u ON u.id = s.user_id
          WHERE s.token_hash = ?",
@@ -158,6 +164,7 @@ async fn lookup_user(pool: &SqlitePool, raw_token: &str) -> Result<Option<AuthUs
         username: row.username,
         email: row.email,
         phone: row.phone,
+        account_type: row.account_type,
         role: row.role,
         is_disabled: row.is_disabled != 0,
         created_at: row.created_at,

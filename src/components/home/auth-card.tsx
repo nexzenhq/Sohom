@@ -1,28 +1,34 @@
+import { type Href, useRouter } from "expo-router";
 import { useState } from "react";
 import { ActivityIndicator, Pressable, View } from "react-native";
 
 import { AppText } from "@/components/ui/AppText";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
+import { PressableScale } from "@/components/ui/PressableScale";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
-import { Icon } from "@/components/ui/styled";
+import { Icon, type IconName } from "@/components/ui/styled";
 import { TextField } from "@/components/ui/TextField";
 import { useStrings } from "@/i18n";
+import { cn } from "@/lib/cn";
 import { useNoticeStore } from "@/stores/notice-store";
 import { useSessionStore } from "@/stores/session-store";
+import type { AccountType } from "@/types/food";
 
 type AuthMode = "signin" | "register";
 
 /**
- * Sign-in and registration card supporting username, email, and phone number.
- * Users can register with an email, a phone number, or both, and sign in with any of them.
+ * Sign-in and registration card supporting username, email, phone number,
+ * and choosing between a General or Host account at sign-up.
  */
 export const AuthCard = () => {
+	const router = useRouter();
 	const t = useStrings();
 	const login = useSessionStore((s) => s.login);
 	const register = useSessionStore((s) => s.register);
 	const showNotice = useNoticeStore((s) => s.showNotice);
 	const [authMode, setAuthMode] = useState<AuthMode>("signin");
+	const [accountType, setAccountType] = useState<AccountType>("general");
 	const [inputUser, setInputUser] = useState("");
 	const [inputEmail, setInputEmail] = useState("");
 	const [inputPhone, setInputPhone] = useState("");
@@ -36,6 +42,26 @@ export const AuthCard = () => {
 		{ value: "signin", label: t.auth.signIn },
 		{ value: "register", label: t.auth.createAccount },
 	] as const;
+
+	const accountOptions: readonly {
+		value: AccountType;
+		label: string;
+		desc: string;
+		icon: IconName;
+	}[] = [
+		{
+			value: "general",
+			label: t.accountType.general,
+			desc: t.accountType.generalDesc,
+			icon: "search",
+		},
+		{
+			value: "host",
+			label: t.accountType.host,
+			desc: t.accountType.hostDesc,
+			icon: "fast-food-outline",
+		},
+	];
 
 	const isSignIn = authMode === "signin";
 
@@ -65,6 +91,7 @@ export const AuthCard = () => {
 						username: inputUser,
 						email: inputEmail,
 						phone: inputPhone,
+						accountType,
 						password: inputPass,
 					});
 
@@ -76,6 +103,9 @@ export const AuthCard = () => {
 			setInputPass("");
 			setConfirmPass("");
 			showNotice("success", isSignIn ? t.auth.welcomeBack : t.auth.accountCreated);
+			if (!isSignIn) {
+				router.replace("/setup-permissions" as Href);
+			}
 		} finally {
 			setIsSubmitting(false);
 		}
@@ -90,6 +120,55 @@ export const AuthCard = () => {
 			/>
 
 			<View className="gap-4">
+				{!isSignIn ? (
+					<View className="gap-2">
+						<AppText variant="label" tone="muted" className="px-1">
+							{t.accountType.label}
+						</AppText>
+						<View className="flex-row gap-2.5">
+							{accountOptions.map((opt) => {
+								const selected = opt.value === accountType;
+								return (
+									<PressableScale
+										key={opt.value}
+										accessibilityRole="radio"
+										accessibilityLabel={`${opt.label}. ${opt.desc}`}
+										accessibilityState={{ selected }}
+										onPress={() => setAccountType(opt.value)}
+										className={cn(
+											"flex-1 gap-2 rounded-[18px] border p-3.5 active:opacity-75",
+											selected ? "border-accent bg-raised" : "border-border bg-well",
+										)}
+									>
+										<View className="flex-row items-center justify-between">
+											<Icon
+												name={opt.icon}
+												size={18}
+												colorClassName={selected ? "accent-accent" : "accent-muted"}
+											/>
+											{selected ? (
+												<View className="size-2 rounded-full bg-accent" />
+											) : null}
+										</View>
+										<View className="gap-0.5">
+											<AppText
+												variant="callout"
+												tone={selected ? "accent" : "default"}
+												className="font-sans-semibold"
+											>
+												{opt.label}
+											</AppText>
+											<AppText variant="caption" tone="muted" numberOfLines={2}>
+												{opt.desc}
+											</AppText>
+										</View>
+									</PressableScale>
+								);
+							})}
+						</View>
+					</View>
+				) : null}
+
 				<TextField
 					label={isSignIn ? t.auth.identifier : t.auth.username}
 					icon="person-outline"
